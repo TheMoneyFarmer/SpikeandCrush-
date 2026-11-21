@@ -4305,6 +4305,26 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---- socket.io --------------------------------------------------------------
 
+// Live connections per network address and per account (security pass B4.1), so
+// one script can't hold thousands of sockets open. Normal players use 1 to 3.
+const SOCKETS_PER_IP = Math.max(5, Number(process.env.SOCKETS_PER_IP) || 50);
+const SOCKETS_PER_PLAYER = Math.max(2, Number(process.env.SOCKETS_PER_PLAYER) || 12);
+const socketsByIp = new Map();
+const socketsByPlayer = new Map();
+const bump = (map, key, by) => {
+  const n = (map.get(key) || 0) + by;
+  if (n > 0) map.set(key, n);
+  else map.delete(key);
+};
+io.use((socket, next) => {
+  const ip = visitorIp(socket.request);
+  // Checked here, counted only once the connection is fully accepted (below), so a
+  // refused handshake can never leave a count behind.
+  if ((socketsByIp.get(ip) || 0) >= SOCKETS_PER_IP) return next(new Error('too many connections'));
+  socket.data.connIp = ip;
+  next();
+});
+
 io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
@@ -4325,6 +4345,7 @@ io.use(async (socket, next) => {
     // expects (`.id`, `.username`) - the extra userId/playerId/username
     // properties below are additive, for anything that wants Supabase's own
     // user id specifically.
+    if ((socketsByPlayer.get(player.id) || 0) >= SOCKETS_PER_PLAYER) return next(new Error('too many connections'));
     socket.data.player = player;
     socket.userId = user.id;
     socket.playerId = player.id;
@@ -4358,6 +4379,16 @@ function socketRateLimiter(socket) {
 }
 
 io.on('connection', (socket) => {
+  {
+    const ip = socket.data.connIp;
+    const pid = socket.data.player && socket.data.player.id;
+    if (ip) bump(socketsByIp, ip, 1);
+    if (pid) bump(socketsByPlayer, pid, 1);
+    socket.once('disconnect', () => {
+      if (ip) bump(socketsByIp, ip, -1);
+      if (pid) bump(socketsByPlayer, pid, -1);
+    });
+  }
   socket.use(socketRateLimiter(socket));
   const notifyPid = socket.data.player?.id;
 
