@@ -48,6 +48,23 @@ const presence = require('./presence');
 const friendsHub = require('./friendsHub');
 const { publicProfilePlayer } = require('./publicProfile');
 const accountRules = require('./accountRules');
+// Admin switches: maintenance, sign-ups, claimable rewards (server/featureFlags.js).
+const featureFlags = require('./featureFlags');
+const flags = featureFlags.createFlags({
+  load: async () => (db.isConfigured ? await db.getAppSetting(featureFlags.SETTING_KEY) : null),
+});
+flags.start();
+function blockedByMaintenance(res) {
+  const f = flags.get();
+  if (!f.maintenance) return false;
+  res.status(503).json({ error: featureFlags.MESSAGES.maintenance(f), maintenance: true });
+  return true;
+}
+const maintenanceGate = (req, res, next) => (blockedByMaintenance(res) ? undefined : next());
+const rewardsGate = (req, res, next) => {
+  if (flags.get().coinRewards) return next();
+  res.status(503).json({ error: featureFlags.MESSAGES.coinRewards, paused: true });
+};
 const signupLimiter = accountRules.createSignupLimiter();
 // Sponsor and partner names nobody may take as a username (cached 10 minutes).
 let partnerNamesCache = { at: 0, names: [] };
@@ -555,6 +572,13 @@ app.get('/sw.js', (req, res) => {
   res.setHeader('Service-Worker-Allowed', '/');
   res.send(swSource.split('__SW_VERSION__').join(SW_VERSION));
 });
+app.use((req, res, next) => {
+  if (req.method === 'GET' && /^\/(play|trading-floor)\/?$/.test(req.path) && flags.get().maintenance) {
+    res.status(503).set('Cache-Control', 'no-store');
+    return res.sendFile(path.join(__dirname, '..', 'client', 'maintenance.html'));
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, '..', 'client'), { index: false, maxAge: '5m', dotfiles: 'ignore' }));
 
 // Clean URL routes for the new pages (kept alongside the original .html
@@ -827,6 +851,7 @@ async function recordTermsAcceptance(player, accepted) {
 }
 
 app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
+  if (!flags.get().signups) return res.status(503).json({ error: featureFlags.MESSAGES.signups, paused: true });
   try {
     const { username, email, password, turnstileToken } = req.body || {};
     if (!(await verifyTurnstile(turnstileToken, clientIp(req)))) {
@@ -1275,6 +1300,7 @@ app.post('/api/auth/oauth-callback', authLimiter, requireDb, async (req, res) =>
     if (error || !user) return res.status(401).json({ error: 'Invalid or expired token' });
 
     const existing = await db.getPlayerBySupabaseUserId(user.id);
+    if (!existing && !flags.get().signups) return res.status(503).json({ error: featureFlags.MESSAGES.signups, paused: true });
     if (existing) {
       atrack('login', { req, userId: existing.id, props: { method: 'google' } });
       return res.json({ player: await withEquippedCosmetics(existing) });
@@ -1357,7 +1383,7 @@ function recordEntryPaid(matchId, playerId, key, entryCoins) {
   return true;
 }
 
-app.post('/api/match/create', deployDrain.blockNewMatches, opsMonitor.blockNewMatchesWhenFull, requireDb, authenticate, async (req, res) => {
+app.post('/api/match/create', maintenanceGate, deployDrain.blockNewMatches, opsMonitor.blockNewMatchesWhenFull, requireDb, authenticate, async (req, res) => {
   try {
     const player = await db.getPlayerById(req.tokenPlayer.id);
     if (!player) return res.status(404).json({ error: 'Player not found' });
@@ -1438,7 +1464,7 @@ app.post('/api/match/create', deployDrain.blockNewMatches, opsMonitor.blockNewMa
   }
 });
 
-app.post('/api/match/join', requireDb, authenticate, async (req, res) => {
+app.post('/api/match/join', maintenanceGate, requireDb, authenticate, async (req, res) => {
   try {
     const { roomCode } = req.body || {};
     if (!roomCode) return res.status(400).json({ error: 'roomCode is required' });
@@ -2172,7 +2198,7 @@ app.post('/api/friends/block', requireDb, authenticate, async (req, res) => {
 });
 
 // Jump into a friend's open lobby without waiting for an invite.
-app.post('/api/friends/:friendId/join', requireDb, authenticate, async (req, res) => {
+app.post('/api/friends/:friendId/join', maintenanceGate, requireDb, authenticate, async (req, res) => {
   try {
     const playerId = req.tokenPlayer.id;
     const friendship = await db.getFriendshipBetween(playerId, req.params.friendId);
@@ -2372,7 +2398,7 @@ app.get('/api/discover/me', requireDb, authenticate, (req, res) => {
 // in one, otherwise a new Private War room; same invite rules as the lobby.
 // (For a public mode the panel first joins that mode's lobby through
 // /api/match/create, which charges the entry fee, then invites into it.)
-app.post('/api/discover/invite', requireDb, authenticate, async (req, res) => {
+app.post('/api/discover/invite', maintenanceGate, requireDb, authenticate, async (req, res) => {
   if (discoverOff(res)) return;
   try {
     const { targetId } = req.body || {};
@@ -2401,7 +2427,7 @@ app.post('/api/discover/invite', requireDb, authenticate, async (req, res) => {
 
 // Join an open public lobby from Discover (closed once the game starts; the
 // lobby's own rules - capacity, entry coins, rank split - still apply).
-app.post('/api/discover/join', requireDb, authenticate, async (req, res) => {
+app.post('/api/discover/join', maintenanceGate, requireDb, authenticate, async (req, res) => {
   if (discoverOff(res)) return;
   try {
     const { lobbyId } = req.body || {};
@@ -2865,7 +2891,7 @@ app.get('/api/battlepass/status', requireDb, authenticate, async (req, res) => {
   }
 });
 
-app.post('/api/battlepass/challenge/claim', requireDb, authenticate, async (req, res) => {
+app.post('/api/battlepass/challenge/claim', rewardsGate, requireDb, authenticate, async (req, res) => {
   try {
     const { challengeId } = req.body || {};
     const all = [...battlepass.DAILY_CHALLENGES, ...battlepass.WEEKLY_CHALLENGES];
@@ -3113,7 +3139,7 @@ app.post('/api/competitions/:id/click', clickLimiter, requireDb, requireCompetit
 // Native competitions: one atomic call charges the fee once and creates the
 // trading account (comp_enter) - calling it again is a no-op, never a
 // second charge.
-app.post('/api/competitions/:id/enter', requireDb, requireCompetitionId, authenticate, async (req, res) => {
+app.post('/api/competitions/:id/enter', maintenanceGate, requireDb, requireCompetitionId, authenticate, async (req, res) => {
   try {
     const result = await compEngine.enter(req.params.id, req.tokenPlayer.id);
     if (!result.alreadyEntered) {
@@ -3536,7 +3562,7 @@ app.get('/api/earn', requireDb, authenticate, async (req, res) => {
     res.status(500).json({ error: 'Could not load rewards right now' });
   }
 });
-app.post('/api/earn/claim', requireDb, authenticate, async (req, res) => {
+app.post('/api/earn/claim', rewardsGate, requireDb, authenticate, async (req, res) => {
   const { kind, id } = req.body || {};
   if (!['streak', 'starter', 'achievement', 'welcome_back'].includes(kind)) return res.status(400).json({ error: 'Unknown reward' });
   try {
@@ -3807,7 +3833,7 @@ app.post('/api/match/:id/fallback', requireDb, authenticate, async (req, res) =>
 // Rematch: a fresh Private War room hosted by the player, with invites sent
 // to everyone from the finished match who is still online (the normal lobby
 // invite rules apply: blocks, privacy settings, rate limits, expiry).
-app.post('/api/match/rematch', requireDb, authenticate, async (req, res) => {
+app.post('/api/match/rematch', maintenanceGate, requireDb, authenticate, async (req, res) => {
   try {
     const { matchId } = req.body || {};
     const market = gameEngine.getMatchMarket(matchId);
@@ -3929,8 +3955,10 @@ async function footerSocials() {
 
 app.get('/api/config/public', async (req, res) => {
   const socials = await footerSocials();
+  const f = flags.get();
   res.json({
     socials,
+    flags: { maintenance: f.maintenance, maintenanceMessage: f.maintenance ? featureFlags.MESSAGES.maintenance(f) : '', signups: f.signups, coinRewards: f.coinRewards },
     supabaseUrl: process.env.SUPABASE_URL || null,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
     devCoinGrantsEnabled: process.env.NODE_ENV !== 'production' && allowedOrigins.length === 0,
@@ -4545,6 +4573,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('lobby:invite_accept', async ({ inviteId } = {}, ack) => {
+    if (flags.get().maintenance) return ack?.({ success: false, error: featureFlags.MESSAGES.maintenance(flags.get()) });
     try {
       const invite = pendingInvites.get(inviteId);
       if (!invite) return ack?.({ success: false, error: 'This invite has expired' });

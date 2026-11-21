@@ -21,6 +21,7 @@
       <div class="admin-content">
 
         <div class="admin-tabs">
+          <button class="admin-tab" data-tab="switches">Site switches</button>
           <button class="admin-tab" data-tab="health">Server Health</button>
           <button class="admin-tab" data-tab="api">API Usage</button>
           <button class="admin-tab" data-tab="errors">Error Logs</button>
@@ -28,6 +29,23 @@
           <button class="admin-tab" data-tab="adminusers">Admin Users</button>
           <button class="admin-tab" data-tab="activitylog">Activity Log</button>
         </div>
+        <div class="admin-tab-panel" id="tab-switches">
+          <div class="panel" style="max-width:680px;">
+            <h3>Site switches</h3>
+            <p class="text-secondary" style="font-size:13px;margin-top:0;">Changes reach the live game within 5 seconds, no deploy needed. Matches already running always finish. Every change needs a reason and goes in the Activity Log.</p>
+            <form id="flagsForm" novalidate>
+              <label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;"><input type="checkbox" id="fMaintenance" style="margin-top:4px;" /><span><b>Maintenance mode</b><br><span class="text-secondary" style="font-size:12px;">New matches, room joins, invites and competition entries stop, and Play shows a "Back soon" page.</span></span></label>
+              <div class="field"><label for="fMessage">Message players see (optional)</label><input id="fMessage" maxlength="200" placeholder="Back by 18:00 UAE time" /></div>
+              <label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;"><input type="checkbox" id="fSignups" style="margin-top:4px;" /><span><b>New accounts open</b><br><span class="text-secondary" style="font-size:12px;">Off: email and Google sign-ups are paused. Existing players can still log in.</span></span></label>
+              <label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;"><input type="checkbox" id="fRewards" style="margin-top:4px;" /><span><b>Claimable coin rewards on</b><br><span class="text-secondary" style="font-size:12px;">Off: streaks, starter tasks and challenge rewards can't be collected (progress is kept). Match prizes are never stopped.</span></span></label>
+              <div class="field"><label for="fReason">Reason (for the audit log)</label><input id="fReason" maxlength="300" required /></div>
+              <button class="btn btn-primary" type="submit" id="flagsSave">Save switches</button>
+              <span class="text-secondary" id="flagsNote" role="status" style="font-size:12px;margin-left:8px;"></span>
+            </form>
+            <p class="text-secondary" style="font-size:12px;margin-top:14px;">Other switches: each game mode and Discover are in <a href="/fire.html">Fire, Game Modes</a>. Sponsor placements: <a href="/sponsors.html">Sponsors</a>. The support chat AI: <a href="/support-analytics.html">Support analytics</a>.</p>
+          </div>
+        </div>
+
 
         <div class="admin-tab-panel" id="tab-health">
           <div class="panel" style="margin-bottom:16px;">
@@ -328,6 +346,36 @@
     });
 
     activateTab(new URLSearchParams(location.search).get('tab') || 'health');
-  </script>
+  
+    (async function siteSwitches() {
+      const note = document.getElementById('flagsNote');
+      const set = (f) => {
+        document.getElementById('fMaintenance').checked = f.maintenance;
+        document.getElementById('fMessage').value = f.maintenanceMessage || '';
+        document.getElementById('fSignups').checked = f.signups;
+        document.getElementById('fRewards').checked = f.coinRewards;
+      };
+      try {
+        const d = await Admin.api('/system/flags');
+        set(d.flags);
+        if (!d.canEdit) { document.querySelectorAll('#flagsForm input, #flagsForm button').forEach((x) => { x.disabled = true; }); note.textContent = 'Your role can view these but not change them.'; }
+      } catch (e) { note.textContent = e.message; }
+      document.getElementById('flagsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        note.textContent = 'Saving…';
+        try {
+          const r = await Admin.api('/system/flags', { method: 'PUT', body: { reason: document.getElementById('fReason').value, flags: {
+            maintenance: document.getElementById('fMaintenance').checked,
+            maintenanceMessage: document.getElementById('fMessage').value,
+            signups: document.getElementById('fSignups').checked,
+            coinRewards: document.getElementById('fRewards').checked,
+          } } });
+          set(r.flags);
+          document.getElementById('fReason').value = '';
+          note.textContent = 'Saved. Live within 5 seconds.';
+        } catch (err) { note.textContent = err.message; }
+      });
+    })();
+</script>
 </body>
 </html>

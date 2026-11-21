@@ -17,6 +17,33 @@ const REAL_TABLES = [
 function router() {
   const r = express.Router();
 
+  // Site switches (server/featureFlags.js). The game server applies a change
+  // within 5 seconds. A reason is required and every change is audit-logged.
+  const featureFlags = require('../../server/featureFlags');
+  r.get('/flags', async (req, res) => {
+    try {
+      const { data } = await supabase.from('app_settings').select('value, updated_at').eq('key', featureFlags.SETTING_KEY).maybeSingle();
+      res.json({ flags: featureFlags.normalizeFlags(data && data.value), updatedAt: data ? data.updated_at : null, canEdit: ['super_admin', 'admin'].includes(req.admin && req.admin.role) });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+  r.put('/flags', async (req, res) => {
+    if (!['super_admin', 'admin'].includes(req.admin && req.admin.role)) return res.status(403).json({ error: 'Your role cannot change site switches' });
+    const reason = String((req.body && req.body.reason) || '').trim();
+    if (reason.length < 5) return res.status(400).json({ error: 'Say why (at least 5 characters). It goes in the audit log.' });
+    const value = featureFlags.normalizeFlags(req.body && req.body.flags);
+    try {
+      const { data: before } = await supabase.from('app_settings').select('value').eq('key', featureFlags.SETTING_KEY).maybeSingle();
+      const { error } = await supabase.from('app_settings').upsert({ key: featureFlags.SETTING_KEY, value, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      await require('../lib/audit').audit(req, 'site_flags_update', 'app_settings', featureFlags.SETTING_KEY, { reason: reason.slice(0, 300), before: featureFlags.normalizeFlags(before && before.value), after: value });
+      res.json({ success: true, flags: value });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   r.get('/health', async (req, res) => {
     const startedAt = Date.now();
     let gameServer = null;
