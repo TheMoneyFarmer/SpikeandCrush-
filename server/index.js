@@ -49,6 +49,11 @@ const friendsHub = require('./friendsHub');
 const { publicProfilePlayer } = require('./publicProfile');
 const accountRules = require('./accountRules');
 // Admin switches: maintenance, sign-ups, claimable rewards (server/featureFlags.js).
+const loginAlerts = require('./loginAlerts');
+const maybeLoginAlert = loginAlerts.createLoginAlerts({
+  loadRecent: (playerId) => db.getLoginHistory(playerId, 30),
+  send: (mail) => sendEmail({ ...mail, idempotencyKey: `login-alert:${mail.to}:${Math.floor(Date.now() / 60000)}` }),
+});
 const featureFlags = require('./featureFlags');
 const flags = featureFlags.createFlags({
   load: async () => (db.isConfigured ? await db.getAppSetting(featureFlags.SETTING_KEY) : null),
@@ -1029,6 +1034,7 @@ app.post('/api/auth/login', authLimiter, loginAccountLimiter, loginAccountGlobal
       }
     }
 
+    maybeLoginAlert({ player, userAgent: req.headers['user-agent'], countryCode: req.headers['cf-ipcountry'] });
     const session = await db.createSession({ playerId: player.id, userAgent: req.headers['user-agent'], ip: clientIp(req) });
     await db.recordLoginEvent({ playerId: player.id, ip: clientIp(req), userAgent: req.headers['user-agent'] });
     atrack('login', { req, userId: player.id, props: { method: 'password' } });
@@ -1302,6 +1308,7 @@ app.post('/api/auth/oauth-callback', authLimiter, requireDb, async (req, res) =>
     const existing = await db.getPlayerBySupabaseUserId(user.id);
     if (!existing && !flags.get().signups) return res.status(503).json({ error: featureFlags.MESSAGES.signups, paused: true });
     if (existing) {
+      maybeLoginAlert({ player: existing, userAgent: req.headers['user-agent'], countryCode: req.headers['cf-ipcountry'] });
       atrack('login', { req, userId: existing.id, props: { method: 'google' } });
       return res.json({ player: await withEquippedCosmetics(existing) });
     }
@@ -1788,6 +1795,25 @@ app.get('/api/player/sessions', requireDb, authenticate, async (req, res) => {
   } catch (e) {
     console.error('[sessions list]', e);
     res.status(500).json({ error: 'Could not load sessions' });
+  }
+});
+
+// Signs out every other device: their refresh tokens are revoked at Supabase, so
+// they can't stay signed in past their current token (an hour at most), and their
+// session rows are marked revoked.
+app.post('/api/player/sessions/sign-out-others', requireDb, authenticate, async (req, res) => {
+  try {
+    const token = (req.headers.authorization || '').slice(7);
+    const { error } = await supabaseAdmin.auth.admin.signOut(token, 'others');
+    if (error) throw error;
+    // Same rule as the Settings list: the most recently active session is this device.
+    const keep = typeof req.body?.keepSessionId === 'string' ? req.body.keepSessionId : (await db.listSessions(req.tokenPlayer.id))[0]?.id || null;
+    await db.revokeOtherSessions(req.tokenPlayer.id, keep);
+    atrack('signed_out_others', { req, userId: req.tokenPlayer.id });
+    res.json({ success: true });
+  } catch (e) {
+    console.error('[sign out others]', e.message);
+    res.status(500).json({ error: 'Could not sign out other devices. Please try again.' });
   }
 });
 

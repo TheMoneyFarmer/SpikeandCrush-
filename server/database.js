@@ -1532,6 +1532,14 @@ async function revokeSession(id, playerId) {
   if (error) throw error;
 }
 
+async function revokeOtherSessions(playerId, keepId) {
+  assertConfigured();
+  let q = supabase.from('sessions').update({ revoked: true }).eq('player_id', playerId);
+  if (keepId) q = q.neq('id', keepId);
+  const { error } = await q;
+  if (error) throw error;
+}
+
 async function recordLoginEvent({ playerId, ip, userAgent }) {
   assertConfigured();
   const { error } = await supabase.from('login_events').insert({ player_id: playerId, ip, user_agent: userAgent });
@@ -2788,6 +2796,7 @@ module.exports = {
   listSessions,
   touchSession,
   revokeSession,
+  revokeOtherSessions,
   recordLoginEvent,
   getLoginHistory,
   getCardDeck,

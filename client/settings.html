@@ -352,6 +352,8 @@
 
         <h3 style="margin-top:24px;">Active Sessions</h3>
         <div id="sessionsList"></div>
+        <button class="btn" id="signOutOthersBtn" style="margin-top:10px;">Sign out all other devices</button>
+        <div class="text-secondary" id="signOutOthersNote" role="status" style="font-size:12px;margin-top:6px;">Use this if you see a device you don't recognise. We also email you when your account signs in on a new device.</div>
 
         <div class="danger-zone">
           <h3 style="color:var(--sell);margin-top:0;">Delete Account</h3>
@@ -871,6 +873,21 @@
         list.innerHTML = `<div class="text-secondary">${TW.escapeHtml(err.message)}</div>`;
       }
     }
+
+    document.getElementById('signOutOthersBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('signOutOthersBtn');
+      const note = document.getElementById('signOutOthersNote');
+      btn.disabled = true;
+      try {
+        await TW.api('/api/player/sessions/sign-out-others', { method: 'POST', body: { keepSessionId: TW.getSessionId ? TW.getSessionId() : null } });
+        note.textContent = 'Done. Every other device is signed out within the hour. If you think someone knows your password, change it now.';
+        loadSessions();
+      } catch (err) {
+        note.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     document.getElementById('deleteAccountBtn').addEventListener('click', async () => {
       if (!confirm('This permanently deletes your account. Are you absolutely sure?')) return;
