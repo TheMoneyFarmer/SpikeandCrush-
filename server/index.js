@@ -3918,6 +3918,51 @@ app.get('/api/wallet', requireDb, authenticate, async (req, res) => {
   }
 });
 
+// "Download my data" (security pass B6.1): everything we hold about the signed-in
+// player, as one JSON file. Their own data only; never anyone else's details.
+// Limited to a few downloads an hour, since it reads a lot.
+const exportLimiter = new Map();
+app.get('/api/player/me/export', requireDb, authenticate, async (req, res) => {
+  const id = req.tokenPlayer.id;
+  const recent = (exportLimiter.get(id) || []).filter((t) => t > Date.now() - 60 * 60 * 1000);
+  if (recent.length >= 3) return res.status(429).json({ error: 'You can download your data 3 times an hour. Please try again later.' });
+  exportLimiter.set(id, [...recent, Date.now()]);
+  try {
+    const player = await db.getPlayerById(id);
+    const safe = (p) => p.catch(() => []);
+    const [coins, matches, sessions, logins, notifications, friends, blocks] = await Promise.all([
+      safe(db.getCoinTransactions(id, 5000)),
+      safe(db.getPlayerMatchHistory(id, 1000)),
+      safe(db.listSessions(id)),
+      safe(db.getLoginHistory(id, 500)),
+      safe(db.listNotifications(id, 500)),
+      safe(db.listFriends(id)),
+      safe(db.listBlockedPlayers(id)),
+    ]);
+    const { trades } = await supabaseAdmin.from('trades').select('match_id, symbol, direction, lots, entry_price, exit_price, pnl, opened_at, closed_at').eq('player_id', id).limit(20000).then((r) => ({ trades: r.data || [] }), () => ({ trades: [] }));
+    const out = {
+      exportedAt: new Date().toISOString(),
+      note: 'Everything Spike & Crush holds about your account. Your password is not included: we never store it in readable form.',
+      account: sanitizePlayer(player),
+      coinTransactions: coins,
+      matches,
+      trades,
+      friends: (friends || []).map((f) => ({ username: f.username })),
+      blockedPlayers: (blocks || []).map((b) => ({ username: b.players && b.players.username, since: b.created_at })),
+      notifications,
+      sessions: (sessions || []).map((x) => ({ device: x.user_agent, ip: x.ip, createdAt: x.created_at, lastSeenAt: x.last_seen_at, revoked: x.revoked })),
+      loginHistory: logins,
+    };
+    delete out.account.totp_secret;
+    res.setHeader('Content-Disposition', `attachment; filename="spikeandcrush-data-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(out);
+  } catch (e) {
+    console.error('[data export]', e.message);
+    res.status(500).json({ error: 'Could not prepare your data. Please try again.' });
+  }
+});
+
 app.get('/api/wallet/transactions', requireDb, authenticate, async (req, res) => {
   try {
     const limit = Math.min(200, Number(req.query.limit) || 50);
