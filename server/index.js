@@ -47,6 +47,24 @@ const tournament = require('./tournament');
 const presence = require('./presence');
 const friendsHub = require('./friendsHub');
 const { publicProfilePlayer } = require('./publicProfile');
+const accountRules = require('./accountRules');
+const signupLimiter = accountRules.createSignupLimiter();
+// Sponsor and partner names nobody may take as a username (cached 10 minutes).
+let partnerNamesCache = { at: 0, names: [] };
+async function partnerNames() {
+  if (Date.now() - partnerNamesCache.at < 10 * 60 * 1000 || !db.isConfigured) return partnerNamesCache.names;
+  try {
+    const { data } = await supabaseAdmin.from('sponsors').select('name');
+    partnerNamesCache = { at: Date.now(), names: (data || []).map((r) => r.name).filter(Boolean) };
+  } catch (e) {
+    partnerNamesCache.at = Date.now();
+  }
+  return partnerNamesCache.names;
+}
+async function breachedProblem(password) {
+  const n = await accountRules.breachedCount(password);
+  return n && n > 0 ? accountRules.BREACHED_MESSAGE : null;
+}
 const { INVITE_REWARD_COINS, INVITE_MAX_PAID } = require('./referralRules');
 
 const PORT = process.env.PORT || 3000;
@@ -835,6 +853,17 @@ app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
     if (pwProblem) {
       return res.status(400).json({ error: pwProblem });
     }
+    const badName = accountRules.nameProblem(username, await partnerNames());
+    if (badName) return res.status(400).json({ error: badName, field: 'username' });
+    if (accountRules.isDisposableEmail(email)) {
+      return res.status(400).json({ error: 'Please use a permanent email address. Temporary inboxes are not accepted.', field: 'email' });
+    }
+    const breached = await breachedProblem(password);
+    if (breached) return res.status(400).json({ error: breached, field: 'password' });
+    // Counted last, so a typo above doesn't use up the day's sign-ups for this network.
+    if (!signupLimiter.take(clientIp(req))) {
+      return res.status(429).json({ error: 'Too many new accounts from this network today. Please try again tomorrow.' });
+    }
 
     // Email first: someone retrying their own unverified sign-up then gets their username back too.
     const emailOwner = await db.getPlayerByEmail(email);
@@ -1112,7 +1141,7 @@ async function sendResetLink(email, siteUrl) {
 // the password, signs out every other device and sends a confirmation.
 app.post('/api/auth/complete-reset', authLimiter, requireDb, authenticate, async (req, res) => {
   const { password } = req.body || {};
-  const problem = recovery.passwordProblem(password);
+  const problem = recovery.passwordProblem(password) || (await breachedProblem(password));
   if (problem) return res.status(400).json({ error: problem });
   const token = (req.headers.authorization || '').slice(7);
   const claims = recovery.tokenClaims(token);
@@ -1260,6 +1289,7 @@ app.post('/api/auth/oauth-callback', authLimiter, requireDb, async (req, res) =>
     const name = req.body?.name || user.user_metadata?.full_name || user.user_metadata?.name;
     const email = user.email;
     let baseUsername = (name || email?.split('@')[0] || 'trader').replace(/[^a-zA-Z0-9]/g, '').slice(0, 15) || 'trader';
+    if (baseUsername.length < 3 || accountRules.nameProblem(baseUsername, await partnerNames())) baseUsername = 'trader';
     let username = baseUsername;
     let counter = 1;
     while (await db.getPlayerByUsername(username)) {
@@ -1472,6 +1502,8 @@ app.patch('/api/player/me', requireDb, authenticate, async (req, res) => {
       if (typeof username !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(username)) {
         return res.status(400).json({ error: 'Username must be 3-20 letters, numbers or underscores' });
       }
+      const badName = accountRules.nameProblem(username, await partnerNames());
+      if (badName) return res.status(400).json({ error: badName });
       const existing = await db.getPlayerByUsername(username);
       if (existing && existing.id !== player.id) return res.status(409).json({ error: 'Username already taken' });
       updates.username = username;
@@ -1506,7 +1538,7 @@ app.patch('/api/player/me', requireDb, authenticate, async (req, res) => {
 
     let passwordChanged = false;
     if (newPassword) {
-      const pwProblem = recovery.passwordProblem(newPassword);
+      const pwProblem = recovery.passwordProblem(newPassword) || (await breachedProblem(newPassword));
       if (pwProblem) return res.status(400).json({ error: pwProblem });
       if (player.supabase_user_id) {
         const { error: pwErr } = await supabaseAdmin.auth.admin.updateUserById(player.supabase_user_id, { password: newPassword });
