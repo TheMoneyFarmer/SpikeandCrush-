@@ -11,6 +11,7 @@ window.Admin = window.Admin || {};
     { group: 'Players', icon: 'users', items: [
       { key: 'players', label: 'All Players', href: '/players.html' },
       { key: 'reports', label: 'Reports', href: '/players.html?tab=reports' },
+      { key: 'integrity', label: 'Integrity', href: '/integrity.html' },
     ]},
     { group: 'Matches', icon: 'swords', items: [
       { key: 'matches-live', label: 'Live Matches', href: '/matches.html?tab=live' },
