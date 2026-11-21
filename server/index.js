@@ -846,10 +846,15 @@ async function sendWelcomeEmail(player) {
 }
 
 // Never fatal: a sign-up must not fail over this record.
-async function recordTermsAcceptance(player, accepted) {
+// The 18+ declaration (security pass B3.7) is kept with it: only that it was
+// declared and when, in the player's settings. Nothing else about age is stored.
+async function recordTermsAcceptance(player, accepted, ageConfirmed = accepted) {
   if (accepted !== true) return;
   try {
-    await db.updatePlayer(player.id, { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() });
+    const now = new Date().toISOString();
+    const fields = { terms_version: TERMS_VERSION, terms_accepted_at: now };
+    if (ageConfirmed === true) fields.settings = { ...(player.settings || {}), ageConfirmedAt: now };
+    await db.updatePlayer(player.id, fields);
   } catch (e) {
     console.error('[terms record]', e.message);
   }
@@ -882,6 +887,9 @@ app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
     const pwProblem = recovery.passwordProblem(password);
     if (pwProblem) {
       return res.status(400).json({ error: pwProblem });
+    }
+    if (req.body?.ageConfirmed !== true) {
+      return res.status(400).json({ error: 'You must be 18 or older to play. Please confirm your age.', field: 'age' });
     }
     const badName = accountRules.nameProblem(username, await partnerNames());
     if (badName) return res.status(400).json({ error: badName, field: 'username' });
@@ -933,7 +941,7 @@ app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
       return res.status(503).json({ error: 'We could not send your verification email. Please try again in a few minutes.' });
     }
 
-    await recordTermsAcceptance(player, req.body?.termsAccepted);
+    await recordTermsAcceptance(player, req.body?.termsAccepted, req.body?.ageConfirmed);
     await attachInvite(req, res, player);
 
     // Referral attribution: if this browser arrived via a partner's /r/:code
