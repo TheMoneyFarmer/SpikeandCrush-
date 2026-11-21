@@ -1,0 +1,16 @@
+# Security pass B4.6: weekly pull requests for outdated or vulnerable packages.
+# CI (npm ci, tests, npm audit) runs on each one before anyone merges it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
