@@ -106,3 +106,23 @@ test('probe guard: 404 fast, then blocks a repeat prober, never /health', () => 
   t += 16 * 60 * 1000;
   assert.strictEqual(run('/play'), 'next', 'the block ends after 15 minutes');
 });
+
+test('B6.2: support chat never sends emails, passwords, tokens or phone numbers to the AI', () => {
+  const { maskPII } = require('../server/support/safety');
+  const cases = [
+    ['my email is jane.doe+x@gmail.com please help', /jane|gmail/],
+    ['my password is Hunter2!x and it fails', /Hunter2/],
+    ['pw: abc123xyz', /abc123xyz/],
+    ['token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U here', /eyJ/],
+    ['my key sk-ant-api03-abcdefghijklmnop1234', /sk-ant/],
+    ['call me on +971 50 123 4567', /123 4567|50 123/],
+  ];
+  for (const [input, leak] of cases) {
+    const out = maskPII(input);
+    assert.ok(out.masked, input);
+    assert.ok(!leak.test(out.text), `${input} -> ${out.text}`);
+  }
+  for (const keep of ['my match 3f1c2a9e-1b2c-4d5e-8f90-abcdef123456 froze', 'I lost 250 coins in Quick War', 'email hello@spikeandcrush.com about it', 'what is the password reset link?']) {
+    assert.strictEqual(maskPII(keep).text, keep, keep);
+  }
+});

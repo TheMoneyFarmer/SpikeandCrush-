@@ -140,6 +140,31 @@ function maskPII(text) {
     masked = true;
     return `${label} [hidden]`;
   });
+  // Security pass B6.2: nothing a player types that identifies or unlocks an
+  // account goes to the AI provider. The person who takes over still sees the
+  // original message in admin.
+  // Passwords given with a label ("my password is hunter2", "pw: x").
+  out = out.replace(/\b(pass(?:word|code|wd)?|pw|pwd|pin|otp|2fa code|verification code)(\s*(?:is|was|=|:)\s*)(\S{3,})/gi, (m, label, sep) => {
+    masked = true;
+    return `${label}${sep}[hidden]`;
+  });
+  // Login tokens and API keys (JWTs, sk-/sk_/re_/whsec_/sb_ keys, long hex or base64 blobs).
+  out = out.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b|\b(?:sk|rk|pk)[-_](?:live_|test_|ant-)?[A-Za-z0-9_-]{12,}\b|\b(?:re|whsec|sb_secret|sb_publishable)_[A-Za-z0-9_-]{12,}\b|\b[A-Fa-f0-9]{40,}\b|\b[A-Za-z0-9+/]{48,}={0,2}(?![A-Za-z0-9+/=])/g, () => {
+    masked = true;
+    return '[key or token hidden]';
+  });
+  // Email addresses (the player's own is already on their account).
+  out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) => {
+    if (/^hello@spikeandcrush\.com$/i.test(m)) return m;
+    masked = true;
+    return '[email hidden]';
+  });
+  // Phone numbers: + and 8 to 15 digits, with spaces, dashes or brackets.
+  out = out.replace(/(?<![\w-])\+\d[\d\s().-]{7,18}\d(?![\w-])/g, (m) => {
+    if (m.replace(/\D/g, '').length < 8) return m;
+    masked = true;
+    return '[phone number hidden]';
+  });
   return { text: out, masked };
 }
 
