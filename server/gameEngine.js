@@ -403,6 +403,10 @@ function isFull(match) {
   return hasCap(match) && Object.keys(match.players).length >= Number(match.config.maxPlayers);
 }
 
+// Orders are refused when the last price went out longer ago than this (8 missed
+// steps at 4 a second). Env PRICE_STALE_MS; never below 1 second.
+const STALE_PRICE_MS = Math.max(1000, Number(process.env.PRICE_STALE_MS) || 2000);
+
 function createGameEngine(io, notifyPlayer, updatePresence, notifyFriendsOfWin, isPlayerOnSite) {
   let onFlatAlert = null; // set by index.js: throttled email when a match goes flat
   // First-party analytics (server/analytics/events.js): human actions only,
@@ -1645,6 +1649,14 @@ function createGameEngine(io, notifyPlayer, updatePresence, notifyFriendsOfWin, 
     const nowMs = Date.now();
     const elapsedSeconds = getElapsedSeconds(match, nowMs);
 
+    // Price age rule (security pass B1.1): after a server stall, players haven't
+    // seen the current price yet, so an order would fill on a price nobody could
+    // react to. Refuse new orders until prices are flowing again. Closing is never
+    // refused: that could only cost the player.
+    if (match.lastPriceAt && nowMs - match.lastPriceAt > STALE_PRICE_MS) {
+      return { success: false, error: 'Prices are catching up after a short delay. Your order was not placed. Try again in a moment.', stalePrice: true };
+    }
+
     if (player.effects.position_freeze && nowMs < player.effects.position_freeze.until) {
       return { success: false, error: 'Position freeze active - cannot open trades' };
     }
@@ -2624,6 +2636,7 @@ function createGameEngine(io, notifyPlayer, updatePresence, notifyFriendsOfWin, 
       const began = performance.now();
       try {
         emitPrices(match, elapsedSeconds, nowMs);
+        match.lastPriceAt = nowMs; // price age rule in openTrade
         checkStopLossTakeProfit(match, elapsedSeconds, nowMs);
       } catch (e) {
         console.error('[gameEngine] price step threw for match', match.id, e);
