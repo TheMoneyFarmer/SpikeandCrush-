@@ -28,8 +28,10 @@ function buildCsp({ supabaseUrl = process.env.SUPABASE_URL || '', admin = false 
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
-    'upgrade-insecure-requests': [],
   };
+  // Live site only: Safari applies this on http://localhost too, which turns
+  // every stylesheet and script into a failed https request when testing locally.
+  if (process.env.NODE_ENV === 'production') directives['upgrade-insecure-requests'] = [];
   return Object.entries(directives).map(([k, v]) => (v.length ? `${k} ${v.join(' ')}` : k)).join('; ');
 }
 
