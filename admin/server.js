@@ -322,6 +322,7 @@ app.use('/api/listings', require('./routes/listings')());
 app.use('/api/leads', require('./routes/leads')());
 app.use('/api/rewards', require('./routes/compWinners')());
 app.use('/api/endgame', require('./routes/endgame')());
+app.use('/api/school', require('./routes/school')());
 
 // Anything not matched above (e.g. /lib/auth.js, /server.js) is a 404.
 app.use((req, res) => {

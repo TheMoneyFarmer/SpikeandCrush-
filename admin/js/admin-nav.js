@@ -28,6 +28,7 @@ window.Admin = window.Admin || {};
       { key: 'listings', label: 'Partner Listings', href: '/listings.html' },
       { key: 'winners', label: 'Competition Winners', href: '/winners.html' },
       { key: 'endgame', label: 'Seasons and Balance', href: '/endgame.html' },
+      { key: 'school', label: 'Chart School', href: '/school.html' },
     ]},
     { group: 'Sponsors', icon: 'handshake', items: [
       { key: 'sponsors', label: 'Sponsors', href: '/sponsors.html' },

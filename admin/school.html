@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chart School | Spike &amp; Crush Admin</title>
+<link rel="icon" href="/icons/admin.svg" type="image/svg+xml" />
+<link rel="icon" href="/icons/admin-32.png" type="image/png" sizes="32x32" />
+<link rel="stylesheet" href="css/admin-base.css" />
+<link rel="stylesheet" href="css/admin-tables.css" />
+<link rel="stylesheet" href="css/admin-components.css" />
+<link rel="stylesheet" href="css/admin-console.css" />
+<style>
+  .sc-chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; opacity: .85; }
+  .sc-neg { color: #FF4D5E; } .sc-pos { color: #2EE6A6; }
+  tr[data-lvl] { cursor: pointer; }
+  tr[data-lvl].sel td { background: rgba(77, 166, 255, .08); }
+  tr.sc-removed td { opacity: .5; }
+</style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar" data-active="school"></aside>
+    <main class="admin-main">
+      <div class="admin-topbar" id="adminTopbar"></div>
+      <div class="admin-content">
+        <p class="text-secondary" style="font-size:12px;max-width:900px;">Chart School (the Learn page). Every level draws its rounds fresh from pools of real charts that the build found and checked automatically (npm run school:build). Click a level to see its charts; removing a chart stops players getting it within a minute. Backtest: the level's exact rule on every setup found in the data, held to stop or target, no costs.</p>
+        <p class="text-secondary" id="scBuilt" style="font-size:12px;"></p>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Level</th><th>Rounds</th><th>Charts in pools</th><th>Removed</th><th>Backtest: setups / hit target / expectancy</th><th>Players</th><th>Plays</th><th>2+ stars</th><th>3 stars</th></tr></thead><tbody id="scRows"><tr><td colspan="9">Loading</td></tr></tbody></table></div>
+        <section id="scLevel" hidden style="margin-top:20px;">
+          <h3 id="scTitle"></h3>
+          <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Pool</th><th>Market</th><th>Timeframe</th><th>Moment (UTC)</th><th>Setup</th><th>Outcome</th><th></th></tr></thead><tbody id="scCharts"></tbody></table></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="js/time-ago.js"></script>
+  <script src="js/admin-api.js"></script>
+  <script src="js/admin-auth.js"></script>
+  <script src="js/admin-nav.js"></script>
+  <script>Admin.renderNav(); Admin.renderTopbar('Chart School');</script>
+  <script src="js/school-admin.js"></script>
+</body>
+</html>

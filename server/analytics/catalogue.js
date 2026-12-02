@@ -46,6 +46,10 @@ const EVENTS = {
   client_disconnect: { client: false, props: [], purpose: 'A player in a live match lost the connection.' },
   client_reconnect: { client: false, props: [], purpose: 'A player came back into a live match.' },
   client_freeze: { client: false, props: ['gap_ms'], purpose: 'A player reported missing more than 3 seconds of prices.' },
+  // ---- Chart School (header: Learn) ----------------------------------------------
+  school_level_started: { client: false, props: ['level'], purpose: 'A Chart School level started.' },
+  school_level_finished: { client: false, props: ['level', 'stars', 'score'], purpose: 'A Chart School level was finished (1 to 3 stars).' },
+  school_level_failed: { client: false, props: ['level', 'stars', 'score'], purpose: 'A Chart School level ended with no hearts left.' },
   probe: { client: false, props: ['visitor', 'path', 'blocked'], purpose: 'A bot asked for a secret or admin path (/.env, /.git, /wp-admin, *.php). Visitor is a hashed address, never the IP.' },
 };
 

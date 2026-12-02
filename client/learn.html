@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<!-- seo:start -->
+<title>Chart School | Spike &amp; Crush</title>
+<meta name="description" content="Learn to read the market on real charts: candles, trends, structure, smart money, trading styles and quant, one level at a time." />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="canonical" href="https://www.spikeandcrush.com/learn" />
+<meta name="theme-color" content="#14213d" />
+<link rel="manifest" href="/site.webmanifest" />
+<meta property="og:site_name" content="Spike &amp; Crush" />
+<meta property="og:title" content="Chart School | Spike &amp; Crush" />
+<meta property="og:description" content="Learn to read the market on real charts: candles, trends, structure, smart money, trading styles and quant, one level at a time." />
+<meta property="og:url" content="https://www.spikeandcrush.com/learn" />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="https://www.spikeandcrush.com/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Spike &amp; Crush, the competitive trading game. Up. Then not." />
+<meta name="twitter:card" content="summary_large_image" />
+<!-- seo:end -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sc_theme")==="light"?"light":"default";d.setAttribute("data-theme",t);}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="/icons/cards.svg" type="image/svg+xml" />
+<link rel="icon" href="/icons/cards-32.png" type="image/png" sizes="32x32" />
+<link rel="alternate icon" href="/favicon.ico" sizes="48x48" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="stylesheet" href="css/main.css" />
+<link rel="stylesheet" href="css/themes.css" />
+<link rel="stylesheet" href="css/tutorial.css" />
+<link rel="stylesheet" href="css/premium.css" />
+<link rel="stylesheet" href="/css/mobile.css">
+<link rel="stylesheet" href="/css/console.css" />
+<link rel="stylesheet" href="/css/learn.css" />
+<script src="/js/analytics.js" defer></script>
+</head>
+<body data-page="learn">
+  <div id="twNav" data-active="learn"></div>
+<main class="cs" id="cs">
+  <!-- HOME -->
+  <section class="home" id="scrHome">
+    <div class="home-top">
+      <div>
+        <div class="eyebrow">Chart School</div>
+        <h1>Learn to read the market</h1>
+        <p class="lede">Real charts, one call at a time. Call buy or sell, place the trade with your own size, stop and target, then watch the lesson get drawn on the chart and see what really happened.</p>
+      </div>
+      <div style="display:flex;gap:8px"><button class="btn small ghost" id="glossHome" type="button">Glossary</button><button class="icon-btn" id="muteHome" type="button" aria-label="Music on"></button></div>
+    </div>
+    <div class="acct">
+      <div><small>Practice balance</small><b class="mono" id="hBal">$10,000</b></div>
+      <div><small>Score</small><b class="mono" id="hScore">0</b></div>
+      <div><small>Weekly rank</small><b class="mono" id="hRank">-</b></div>
+    </div>
+    <div class="rankbar"><div class="rk-title" id="hTitle"></div><div class="rk-streak">Daily streak <b id="hStreak">0 days</b></div></div>
+    <div class="home-grid">
+      <div>
+        <div class="section-h"><h2>Your path</h2><span class="dim" style="font-size:12px">Beginner to advanced</span></div>
+        <div class="path" id="path"></div>
+      </div>
+      <div class="board">
+        <div class="section-h" style="margin:0"><h2>This week</h2><span class="dim" style="font-size:12px">Resets every Monday</span></div>
+        <div class="rows" id="board"></div>
+        <p class="fine">Ranked by Chart School score: reading, planning and decisions. Stars pay coins the first time you reach them; beating a boss pays 50.</p>
+        <button class="btn small ghost" id="resetAcct" type="button">Reset practice balance to $10,000</button>
+        <p class="fine">The practice balance is play money for learning. It is never paid out.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEVEL INTRO -->
+  <section class="intro" id="scrIntro" hidden>
+    <div style="display:flex;align-items:center;gap:10px"><button class="icon-btn" id="introBack" type="button" aria-label="Back to the path"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><span class="eyebrow" id="introEye"></span></div>
+    <div class="card">
+      <h2 id="introTitle"></h2>
+      <div class="schem" id="introSchem"></div>
+      <ul class="learn" id="introLearn"></ul>
+      <div><div class="eyebrow" style="margin-bottom:6px">Rounds in this level</div><div class="chips" id="introKinds"></div></div>
+      <div class="howto">
+        <div><b>1. Call it</b>10 seconds: buy or sell. Switch timeframes first.</div>
+        <div><b>2. Plan it</b>Lots, stop and target. Drag the lines on the chart.</div>
+        <div><b>3. Learn it</b>The lesson gets drawn on the chart, step by step.</div>
+        <div><b>4. Watch it</b>The real candles play out against your trade.</div>
+      </div>
+      <p class="honest" id="introHonest"></p>
+      <details class="pro"><summary>Pro notes and backtest</summary><div id="introPro"></div></details>
+      <button class="btn btn-primary block" id="introGo" type="button">Start</button>
+    </div>
+  </section>
+
+  <!-- PLAY -->
+  <section class="play" id="scrPlay" hidden>
+    <header class="hud">
+      <button class="icon-btn" id="playBack" type="button" aria-label="Back to the path"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="lt"><b id="hudTitle"></b><div class="dots" id="hudDots"></div></div>
+      <div class="hearts" id="hudHearts" aria-label="Lives"></div>
+      <div class="pill score"><small>Score</small><b id="hudScore">0</b></div>
+      <div class="pill" id="hudBalPill"><small>Balance</small><b id="hudBal">$10,000</b></div>
+      <button class="icon-btn" id="mutePlay" type="button" aria-label="Music on"></button>
+    </header>
+    <div class="stage">
+      <div class="chartcol">
+        <div class="chartbar"><span class="sym" id="cSym"></span><div class="seg" role="group" aria-label="Timeframe" id="cTfs"></div>
+          <div class="zoom"><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="0" aria-label="Reset view">&#8634;</button></div></div>
+        <div class="caption" id="caption" hidden></div>
+        <div class="chart" id="chart"><canvas></canvas><div class="viz" id="viz" hidden></div>
+          <div class="callout" id="callout" hidden><span class="b">BUY</span><span class="o">or</span><span class="s">SELL</span>?</div>
+          <div class="ring" id="ring" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--hair2)" stroke-width="6"/><circle id="ringArc" cx="32" cy="32" r="27" fill="none" stroke="var(--gold)" stroke-width="6" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="0"/></svg><span id="ringN">10</span></div>
+          <div class="livepl" id="livepl" hidden></div>
+          <div class="stamp" id="stamp"></div>
+          <div class="tfnote" id="tfnote" hidden></div>
+        </div>
+      </div>
+      <aside class="side" id="side"></aside>
+    </div>
+  </section>
+
+  <div class="overlay" id="overlay" hidden></div>
+  <div class="tip" id="tip" role="dialog" aria-live="polite" hidden></div>
+</main>
+  <script src="js/main.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+  <script src="js/auth.js"></script>
+  <script src="/js/learn.js"></script>
+  <script src="/js/orientation.js"></script>
+  <script src="/js/bottom-nav.js"></script>
+</body>
+</html>

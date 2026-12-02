@@ -546,6 +546,7 @@ app.get('/', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'landing.html')));
 app.get('/play', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'index.html')));
 app.get('/wallet', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'wallet.html')));
 app.get('/cards', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'cards.html')));
+app.get('/learn', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'learn.html')));
 app.get('/challenge/:code', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'challenge.html')));
 app.get('/rank', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'rank.html')));
 // Discover is a panel in the lobby now; old links open it there.
@@ -3525,6 +3526,21 @@ app.post('/api/earn/installed', requireDb, authenticate, async (req, res) => {
   }
 });
 app.get('/earn', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'earn.html')));
+// ---- Chart School (server/school): the Learn page in the header --------------------
+// Levels from first candle to quant on real charts. The server draws each play,
+// sends a chart only up to the decision, grades the answer, then reveals the
+// lesson and what happened next. Stars, unlocks, coins and the weekly board are
+// decided here, never in the browser.
+const school = require('./school/service');
+school.setTracker((name, f) => atrack(name, f));
+const schoolErr = (res, e, what) => { if (!e.status) console.error(`[school ${what}]`, e.message); res.status(e.status || 500).json({ error: e.status ? e.message : 'Chart School is unavailable right now', requirement: e.requirement || undefined }); };
+app.get('/api/school', requireDb, authenticate, async (req, res) => { try { res.json(await school.home(req.tokenPlayer.id)); } catch (e) { schoolErr(res, e, 'home'); } });
+app.post('/api/school/start', requireDb, authenticate, async (req, res) => { try { res.json(await school.start(req.tokenPlayer.id, req.body && req.body.level)); } catch (e) { schoolErr(res, e, 'start'); } });
+app.post('/api/school/answer', requireDb, authenticate, async (req, res) => { try { const b = req.body || {}; res.json(await school.answer(req.tokenPlayer.id, b.run, b.k, b.answer || {})); } catch (e) { schoolErr(res, e, 'answer'); } });
+app.post('/api/school/next', requireDb, authenticate, async (req, res) => { try { res.json(school.next(req.tokenPlayer.id, (req.body || {}).run)); } catch (e) { schoolErr(res, e, 'next'); } });
+app.post('/api/school/settle', requireDb, authenticate, async (req, res) => { try { const b = req.body || {}; res.json(await school.settle(req.tokenPlayer.id, b.run, b.k, b.closeAt)); } catch (e) { schoolErr(res, e, 'settle'); } });
+app.post('/api/school/reset-balance', requireDb, authenticate, async (req, res) => { try { res.json(await school.resetBalance(req.tokenPlayer.id)); } catch (e) { schoolErr(res, e, 'reset'); } });
+
 
 // This week's Twist (fire-layer rule change) for the lobby line.
 app.get('/api/twists/current', cacheJson(10000), (req, res) => res.json({ twist: require('./twists').publicTwist(endgame.runtime.twist) }));

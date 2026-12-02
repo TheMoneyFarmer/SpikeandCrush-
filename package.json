@@ -15,7 +15,8 @@
     "test:tours": "node scripts/tour-check.js",
     "test:secrets": "node scripts/secret-scan.js",
     "test:prod": "node scripts/prod-check.js",
-    "hooks": "git config core.hooksPath .githooks"
+    "hooks": "git config core.hooksPath .githooks",
+    "school:build": "node scripts/school-build.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",

@@ -9,6 +9,7 @@ window.TW = window.TW || {};
 (function () {
   const NAV_LINKS = [
     { key: 'home', label: 'Home', href: '/play' },
+    { key: 'learn', label: 'Learn: Chart School', href: '/learn' },
     { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard' },
     { key: 'tournaments', label: 'Tournaments', href: '/competitions' },
     { key: 'cards', label: 'Cards', href: '/cards' },
@@ -60,6 +61,7 @@ window.TW = window.TW || {};
   // twLogoutBtn) plus the notification/friends ids wired below.
   const MAIN_LINKS = [
     { key: 'home', label: 'Play', href: '/play' },
+    { key: 'learn', label: 'Learn', href: '/learn' },
     { key: 'tournaments', label: 'Compete', href: '/competitions' },
     { key: 'leaderboard', label: 'Ranks', href: '/leaderboard' },
     { key: 'cards', label: 'Cards', href: '/cards' },

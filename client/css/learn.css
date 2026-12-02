@@ -1,0 +1,300 @@
+/* Chart School (the Learn page). Everything is scoped under .cs so the site's
+   own .btn, .card and .panel styles stay untouched. Dark is the default theme;
+   [data-theme="light"] on <html> switches to the light palette. */
+
+/* Spike & Crush site tokens. One app: Home (levels + leaderboard), Level intro,
+   Play (HUD, full chart, side panel), and result overlays. */
+.cs {
+  color-scheme: dark;
+  --canvas: #14213d; --deep: #182746; --elev: #1d2d50; --card: #25375f; --card2: #2e4270;
+  --hair: rgba(160,182,222,.14); --hair2: rgba(160,182,222,.26);
+  --on: #f2f5fa; --body: rgba(232,238,248,.76); --mute: rgba(200,212,232,.70);
+  --blue: #2d7ff9; --bluef: #1d6fe6; --link: #6cb2ff;
+  --spike: #1fd38a; --crush: #ff4d6a; --gold: #f5b83d; --shadow: rgba(2,6,18,.55); --focus: #fff; --chart: #0f1a31;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --r: 14px; --rl: 20px; --ease: cubic-bezier(.2,.8,.2,1);
+}
+
+[data-theme="light"] .cs {
+  color-scheme: light;
+  --canvas: #f3f6fb; --deep: #e9eef6; --elev: #fff; --card: #fff; --card2: #edf2f9;
+  --hair: rgba(16,32,64,.12); --hair2: rgba(16,32,64,.22);
+  --on: #14213d; --body: rgba(20,33,61,.76); --mute: rgba(20,33,61,.56);
+  --blue: #0b63e5; --bluef: #0a55c4; --link: #0b63e5;
+  --spike: #0e9a62; --crush: #dc2547; --gold: #b7791f; --shadow: rgba(16,32,64,.14); --focus: #14213d; --chart: #ffffff;
+}
+
+.cs [hidden] { display: none !important; }
+.cs * { box-sizing: border-box; }
+.cs, .cs { margin: 0; background: var(--canvas); color: var(--on); font-family: var(--font); }
+.cs { -webkit-tap-highlight-color: transparent; min-height: 100dvh; }
+.cs button { font-family: inherit; }
+.cs button:focus-visible, .cs input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cs .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.cs .eyebrow { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); font-weight: 700; }
+.cs .btn { border: 0; border-radius: 999px; background: var(--blue); color: #fff; font: 600 15px var(--font); padding: 0 22px; min-height: 46px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cs .btn:hover { background: var(--bluef); }
+.cs .btn.ghost { background: transparent; color: var(--on); border: 1px solid var(--hair2); }
+.cs .btn.small { min-height: 36px; font-size: 13px; padding: 0 14px; }
+.cs .btn.block { width: 100%; }
+.cs .btn:disabled { opacity: .45; cursor: default; }
+.cs .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--hair2); background: transparent; color: var(--on); display: grid; place-items: center; cursor: pointer; flex: none; }
+.cs .icon-btn svg { width: 18px; height: 18px; }
+.cs .star { color: var(--gold); }
+.cs .ok-t { color: var(--spike); } .cs .no-t { color: var(--crush); } .cs .dim { color: var(--mute); }
+
+/* ---------- home ---------- */
+.cs .home { max-width: 1080px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-left, 0px)) 48px; display: grid; gap: 18px; }
+.cs .home-top { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+.cs .home h1 { margin: 2px 0 0; font-weight: 300; font-size: clamp(30px, 5vw, 44px); letter-spacing: -.015em; }
+.cs .home .lede { margin: 6px 0 0; color: var(--body); font-size: 15px; line-height: 1.5; max-width: 60ch; }
+.cs .acct { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cs .acct > div { background: var(--card); border: 1px solid var(--hair); border-radius: var(--r); padding: 14px 16px; min-width: 0; }
+.cs .acct b { display: block; font: 700 clamp(20px, 3vw, 26px) var(--font); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.cs .acct small { color: var(--mute); font-size: 12px; }
+.cs .home-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.cs .path { display: grid; gap: 10px; }
+.cs .lvl { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: var(--r); background: var(--card); border: 1px solid var(--hair); text-align: left; color: var(--on); cursor: pointer; width: 100%; transition: transform .12s var(--ease), border-color .15s; }
+.cs .lvl:hover:not(:disabled) { border-color: var(--link); transform: translateY(-1px); }
+.cs .lvl:disabled { cursor: default; opacity: .55; }
+.cs .lvl .num { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font: 800 20px var(--font); background: var(--blue); color: #fff; }
+.cs .lvl.adv .num { background: var(--gold); color: #14213d; }
+.cs .lvl:disabled .num { background: var(--card2); color: var(--mute); }
+.cs .lvl h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.cs .lvl p { margin: 2px 0 0; font-size: 13px; color: var(--mute); }
+.cs .lvl .stars { display: flex; gap: 2px; color: var(--hair2); }
+.cs .lvl .stars .on { color: var(--gold); }
+.cs .tag { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--card2); color: var(--mute); }
+.cs .tag.gold { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); }
+.cs .section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.cs .section-h h2 { margin: 0; font-size: 18px; font-weight: 600; }
+
+/* leaderboard */
+.cs .board { background: var(--card); border: 1px solid var(--hair); border-radius: var(--rl); padding: 14px; display: grid; gap: 10px; }
+.cs .seg { display: inline-flex; gap: 2px; background: var(--card2); border-radius: 999px; padding: 3px; }
+.cs .seg button { border: 0; background: transparent; color: var(--body); font: 600 12px var(--font); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.cs .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.cs .rows { display: grid; gap: 4px; }
+.cs .row { display: grid; grid-template-columns: 30px 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 12px; font-size: 14px; }
+.cs .row .rk { font: 700 13px var(--mono); color: var(--mute); text-align: center; }
+.cs .row .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 12px var(--font); color: #fff; }
+.cs .row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs .row .nm small { display: block; font-size: 11px; color: var(--mute); }
+.cs .row .sc { font: 700 14px var(--mono); }
+.cs .row.me { background: color-mix(in srgb, var(--blue) 20%, transparent); outline: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); }
+.cs .row.top1 .rk { color: var(--gold); }
+.cs .fine { font-size: 12px; color: var(--mute); line-height: 1.5; margin: 0; }
+
+/* ---------- intro ---------- */
+.cs .intro { max-width: 760px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-left, 0px)) 48px; display: grid; gap: 16px; }
+.cs .intro .card { background: var(--card); border: 1px solid var(--hair); border-radius: var(--rl); padding: 22px; display: grid; gap: 14px; }
+.cs .intro h2 { margin: 0; font-weight: 300; font-size: clamp(26px, 4vw, 34px); }
+.cs .schem { background: var(--chart); border-radius: var(--r); border: 1px solid var(--hair); padding: 10px; }
+.cs .schem svg { width: 100%; height: auto; display: block; }
+.cs .learn { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cs .learn li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; font-size: 15px; line-height: 1.45; color: var(--body); }
+.cs .learn li b { color: var(--on); }
+.cs .learn .n { width: 26px; height: 26px; border-radius: 50%; background: var(--card2); display: grid; place-items: center; font: 700 12px var(--font); color: var(--on); }
+.cs .howto { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cs .howto div { background: var(--card2); border-radius: 12px; padding: 10px; font-size: 12px; color: var(--body); line-height: 1.4; }
+.cs .howto b { display: block; color: var(--on); font-size: 13px; margin-bottom: 2px; }
+
+/* ---------- play ---------- */
+.cs .play { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 100dvh; }
+.cs .hud { display: flex; align-items: center; gap: 10px; padding: 10px max(12px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--hair); background: var(--deep); position: sticky; top: 0; z-index: 6; }
+.cs .hud .lt { min-width: 0; flex: 1; }
+.cs .hud .lt b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs .dots { display: flex; gap: 4px; margin-top: 4px; }
+.cs .dots { min-width: 0; }
+.cs .dots i { flex: 0 1 18px; min-width: 6px; height: 5px; border-radius: 99px; background: var(--card2); }
+.cs .hud > * { flex-shrink: 0; } .cs .hud > .lt { flex-shrink: 1; }
+.cs .dots i.ok { background: var(--spike); } .cs .dots i.no { background: var(--crush); } .cs .dots i.now { background: var(--on); }
+.cs .hearts { display: flex; gap: 2px; color: var(--crush); }
+.cs .hearts .off { color: var(--hair2); }
+.cs .hearts .lose { animation: heartOut .6s var(--ease); }
+@keyframes heartOut { 30% { transform: scale(1.6); } }
+.cs .pill { background: var(--card); border: 1px solid var(--hair); border-radius: 999px; padding: 5px 12px; display: grid; line-height: 1.1; text-align: right; }
+.cs .pill small { font-size: 10px; color: var(--mute); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.cs .pill b { font: 700 15px var(--mono); }
+.cs .pill.flash-up { animation: flashUp .9s ease; } .cs .pill.flash-dn { animation: flashDn .9s ease; }
+@keyframes flashUp { 30% { background: color-mix(in srgb, var(--spike) 35%, var(--card)); } }
+@keyframes flashDn { 30% { background: color-mix(in srgb, var(--crush) 35%, var(--card)); } }
+.cs .stage { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; padding: 12px max(12px, env(safe-area-inset-left, 0px)); min-height: 0; }
+.cs .chartcol { display: flex; flex-direction: column; background: var(--chart); border: 1px solid var(--hair); border-radius: var(--rl); overflow: hidden; min-height: 440px; height: calc(100dvh - 90px); }
+.cs .chartbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--hair); flex-wrap: wrap; background: var(--deep); }
+.cs .chartbar .sym { font-weight: 700; font-size: 14px; }
+.cs .chartbar .sym small { font-weight: 500; color: var(--mute); margin-left: 6px; font-size: 12px; }
+.cs .chartbar .zoom { margin-left: auto; display: inline-flex; gap: 4px; }
+.cs .chartbar .zoom button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--hair2); background: transparent; color: var(--on); cursor: pointer; font: 600 16px var(--font); line-height: 1; }
+.cs .chart { position: relative; touch-action: none; cursor: grab; min-height: 0; flex: 1 1 auto; }
+.cs .chart.drag-line { cursor: ns-resize; }
+.cs .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cs .callout { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font: 900 clamp(26px, 4.4vw, 44px) var(--font); letter-spacing: -.01em; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 18px var(--shadow); }
+.cs .callout .b { color: var(--spike); } .cs .callout .s { color: var(--crush); } .cs .callout .o { color: var(--on); font-weight: 700; font-size: .7em; margin: 0 .2em; }
+.cs .ring { position: absolute; top: 12px; right: 74px; width: 62px; height: 62px; pointer-events: none; }
+.cs .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.cs .ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 800 20px var(--mono); }
+.cs .ring.hot span { color: var(--crush); }
+.cs .caption { background: #0a1224; color: #fff; padding: 10px 16px; font: 700 clamp(15px, 2.1vw, 19px) var(--font); line-height: 1.35; text-align: center; border-bottom: 1px solid var(--hair); min-height: 64px; display: grid; align-content: center; }
+.cs .caption.in { animation: capIn .35s var(--ease); }
+@keyframes capIn { from { opacity: 0; transform: translateY(-6px); } }
+.cs .caption small { display: block; font: 700 10px var(--font); letter-spacing: .12em; text-transform: uppercase; color: #9fc3ff; margin-bottom: 4px; }
+.cs .stamp { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-6deg); font: 900 clamp(34px, 7vw, 64px) var(--font); letter-spacing: -.02em; padding: 4px 18px; border: 5px solid currentColor; border-radius: 14px; opacity: 0; pointer-events: none; white-space: nowrap; }
+.cs .stamp.show { animation: stamp .45s var(--ease) forwards, fade 1s ease 1.4s forwards; }
+@keyframes stamp { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(2.2); } 100% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1); } }
+@keyframes fade { to { opacity: 0; } }
+.cs .livepl { position: absolute; top: 14px; left: 14px; font: 800 22px var(--mono); padding: 6px 12px; border-radius: 12px; background: rgba(8,14,30,.8); color: #fff; pointer-events: none; }
+.cs .tfnote { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--mute); pointer-events: none; }
+
+.cs .side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.cs .panel { background: var(--card); border: 1px solid var(--hair); border-radius: var(--rl); padding: 16px; display: grid; gap: 12px; }
+.cs .panel h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.cs .panel p { margin: 0; font-size: 14px; color: var(--body); line-height: 1.5; }
+.cs .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.cs .chip { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: var(--card2); color: var(--body); }
+.cs .chip.concept { background: color-mix(in srgb, var(--blue) 22%, transparent); color: var(--link); }
+.cs .bs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cs .bs button { min-height: 74px; border: 0; border-radius: 18px; font: 900 24px var(--font); letter-spacing: .02em; color: #fff; cursor: pointer; display: grid; place-items: center; line-height: 1; transition: transform .1s var(--ease), filter .15s; }
+.cs .bs button small { font: 600 11px var(--font); opacity: .85; margin-top: 4px; letter-spacing: 0; }
+.cs .bs .buy { background: var(--spike); } .cs .bs .sell { background: var(--crush); }
+.cs .bs button:hover { filter: brightness(1.08); } .cs .bs button:active { transform: scale(.97); }
+.cs .ticket { display: grid; gap: 10px; }
+.cs .trow { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; align-items: center; }
+.cs .trow > span { font-size: 12px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; }
+.cs .step { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; border: 1px solid var(--hair2); border-radius: 12px; overflow: hidden; background: var(--card2); }
+.cs .step button { border: 0; background: transparent; color: var(--on); font: 700 18px var(--font); cursor: pointer; }
+.cs .step input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--on); font: 700 15px var(--mono); text-align: center; padding: 8px 0; }
+.cs .lchips { display: flex; gap: 5px; flex-wrap: wrap; }
+.cs .lchips button { border: 1px solid var(--hair2); background: transparent; color: var(--body); font: 600 12px var(--mono); padding: 5px 9px; border-radius: 999px; cursor: pointer; }
+.cs .lchips button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.cs .lchips .r1 { font-family: var(--font); color: var(--link); border-color: color-mix(in srgb, var(--link) 50%, transparent); }
+.cs .tline { font-size: 12px; color: var(--mute); }
+.cs .tline b { color: var(--on); font-family: var(--mono); }
+.cs .meter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cs .meter div { background: var(--card2); border-radius: 12px; padding: 8px 10px; }
+.cs .meter small { font-size: 11px; color: var(--mute); display: block; }
+.cs .meter b { font: 700 16px var(--mono); }
+.cs .warn { color: var(--crush); } .cs .good { color: var(--spike); }
+.cs .hint { font-size: 12px; color: var(--mute); line-height: 1.45; }
+.cs .dirbadge { font: 800 12px var(--font); padding: 4px 10px; border-radius: 999px; color: #fff; letter-spacing: .05em; }
+.cs .lesson { display: grid; gap: 6px; }
+.cs .lesson div { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; line-height: 1.45; color: var(--mute); padding: 6px 8px; border-radius: 10px; }
+.cs .lesson div.cur { background: var(--card2); color: var(--on); }
+.cs .lesson div.done { color: var(--body); }
+.cs .lesson i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); font: 700 11px var(--font); }
+.cs .lesson div.cur i { background: var(--blue); color: #fff; }
+.cs .checks { display: grid; gap: 6px; }
+.cs .checks div { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; font-size: 13px; color: var(--body); line-height: 1.4; }
+.cs .checks b { color: var(--on); display: block; }
+.cs .checks .ic { font-weight: 800; }
+.cs .checks .pts { font: 700 12px var(--mono); color: var(--mute); }
+.cs .resbig { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cs .resbig div { background: var(--card2); border-radius: 12px; padding: 10px; }
+.cs .resbig small { font-size: 11px; color: var(--mute); display: block; }
+.cs .resbig b { font: 800 20px var(--mono); }
+.cs .honest { font-size: 12px; color: var(--mute); line-height: 1.5; border-left: 3px solid var(--gold); padding-left: 10px; }
+
+/* overlays */
+.cs .overlay { position: fixed; inset: 0; z-index: 20; display: flex; padding: 16px; background: color-mix(in srgb, var(--canvas) 80%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow-y: auto; }
+.cs .ocard { margin: auto; width: 100%; max-width: 560px; background: var(--card); border: 1px solid var(--hair); border-radius: var(--rl); padding: 22px; text-align: center; box-shadow: 0 24px 60px var(--shadow); display: grid; gap: 12px; }
+.cs .ocard h2 { margin: 0; font-weight: 300; font-size: 30px; text-wrap: balance; }
+.cs .bigstars { display: flex; justify-content: center; gap: 6px; height: 74px; align-items: flex-end; }
+.cs .bigstars span { color: var(--hair2); }
+.cs .bigstars span:nth-child(2) { transform: translateY(-12px); }
+.cs .bigstars span.on { color: var(--gold); animation: starIn .55s var(--ease) both; }
+@keyframes starIn { 0% { transform: scale(2.4) rotate(-25deg); opacity: 0; } }
+.cs .cs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cs .cs-stats div { background: var(--card2); border-radius: 12px; padding: 10px 6px; }
+.cs .cs-stats b { display: block; font: 800 20px var(--mono); }
+.cs .cs-stats span { font-size: 11px; color: var(--mute); }
+.cs .album { display: grid; gap: 5px; text-align: left; max-height: 230px; overflow-y: auto; }
+.cs .album div { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; color: var(--body); padding: 6px 8px; border-radius: 10px; background: var(--card2); }
+.cs .rankup { font-size: 14px; color: var(--on); background: color-mix(in srgb, var(--blue) 18%, transparent); border-radius: 12px; padding: 10px; }
+.cs .acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* terms, glossary, tiers, pro notes, playback controls */
+.cs .term { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted; text-decoration-color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.cs .caption .term { text-decoration-color: #9fc3ff; }
+.cs .tip { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 40; width: min(520px, calc(100% - 24px)); background: var(--elev); color: var(--on); border: 1px solid var(--hair2); border-radius: 16px; padding: 14px 44px 14px 16px; box-shadow: 0 20px 50px var(--shadow); font-size: 14px; line-height: 1.5; animation: capIn .25s var(--ease); }
+.cs .tip b { display: block; font-size: 15px; margin-bottom: 2px; }
+.cs .tip .x { position: absolute; right: 8px; top: 8px; }
+.cs .tier { display: grid; gap: 10px; }
+.cs .tier + .tier { margin-top: 10px; }
+.cs .tier-h { display: flex; align-items: center; gap: 8px; }
+.cs details.pro { background: var(--card2); border-radius: var(--r); padding: 12px 14px; }
+.cs details.pro summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.cs details.pro p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--body); }
+.cs .btstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.cs .btstats div { background: var(--card); border-radius: 12px; padding: 8px 10px; }
+.cs .btstats b { display: block; font: 800 18px var(--mono); }
+.cs .btstats span { font-size: 11px; color: var(--mute); }
+.cs .gloss { text-align: left; display: grid; gap: 8px; max-height: 62vh; overflow-y: auto; }
+.cs .gloss div { background: var(--card2); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--body); line-height: 1.45; }
+.cs .gloss b { color: var(--on); display: block; font-size: 14px; }
+.cs .gsearch { width: 100%; border: 1px solid var(--hair2); background: var(--card2); color: var(--on); border-radius: 12px; padding: 10px 12px; font: 500 15px var(--font); }
+.cs .pbctl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cs .mfe { font-size: 13px; color: var(--body); background: var(--card2); border-radius: 12px; padding: 10px 12px; line-height: 1.5; }
+/* v5: rounds, quant visuals, progression */
+.cs .opts { display: grid; gap: 8px; }
+.cs .opt { min-height: 50px; border-radius: 14px; border: 2px solid var(--hair2); background: var(--card2); color: var(--on); font: 600 15px var(--font); cursor: pointer; padding: 8px 12px; text-align: left; transition: transform .1s var(--ease), border-color .15s; }
+.cs .opt:hover:not(:disabled) { border-color: var(--link); }
+.cs .opt:active:not(:disabled) { transform: scale(.98); }
+.cs .opt:disabled { cursor: default; opacity: .6; }
+.cs .opt.right { border-color: var(--spike); background: color-mix(in srgb, var(--spike) 18%, var(--card2)); opacity: 1; }
+.cs .opt.wrong { border-color: var(--crush); background: color-mix(in srgb, var(--crush) 16%, var(--card2)); opacity: 1; }
+.cs .bs3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cs .bs3 button { min-height: 64px; border: 0; border-radius: 16px; font: 900 18px var(--font); color: #fff; cursor: pointer; }
+.cs .bs3 .buy { background: var(--spike); } .cs .bs3 .sell { background: var(--crush); } .cs .bs3 .flat { background: var(--blue); }
+.cs .ring, .cs .stamp, .cs .callout { z-index: 3; }
+.cs .viz { position: absolute; inset: 0; background: var(--chart); display: flex; align-items: center; justify-content: center; padding: 14px; overflow: auto; z-index: 2; }
+.cs .vizbox { width: 100%; max-width: 760px; display: grid; gap: 10px; }
+.cs .vizt { font: 700 13px var(--font); color: var(--mute); text-align: center; }
+.cs .vizq { font: 600 clamp(18px, 2.6vw, 26px) var(--font); text-align: center; line-height: 1.4; padding: 20px; }
+.cs .vizn { font: 600 13px var(--mono); color: var(--body); text-align: center; }
+.cs .vsvg { width: 100%; height: auto; display: block; }
+.cs .vsvg .vl { font: 600 13px var(--font); fill: var(--mute); }
+.cs .vsvg .vl.b { fill: var(--on); font-weight: 800; }
+.cs .lvl .kinds { font-size: 11px; color: var(--link); margin-top: 3px; }
+.cs .lvl.boss { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.cs .lvl.boss .num { background: linear-gradient(135deg, var(--gold), var(--crush)); color: #fff; }
+.cs .rankbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--card); border: 1px solid var(--hair); border-radius: var(--r); padding: 12px 16px; }
+.cs .rk-title b { font-size: 17px; margin-right: 8px; } .cs .rk-title span { font-size: 12px; color: var(--mute); }
+.cs .rk-streak { font-size: 13px; color: var(--body); } .cs .rk-streak b { color: var(--gold); }
+.cs .lvl .need { display: block; font-size: 11px; color: var(--mute); margin-top: 4px; line-height: 1.35; }
+.cs .lvl .need b { color: var(--gold); }
+.cs .goalbar { height: 6px; border-radius: 99px; background: var(--card2); overflow: hidden; margin-top: 6px; }
+.cs .goalbar i { display: block; height: 100%; background: var(--gold); }
+.cs .unlock-note { font-size: 14px; border-radius: 12px; padding: 10px; background: var(--card2); }
+.cs .unlock-note.ok { background: color-mix(in srgb, var(--spike) 18%, var(--card2)); }
+.cs .promo { background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 30%, transparent), transparent); border: 1px solid var(--gold); border-radius: 12px; padding: 10px; font-size: 15px; }
+@media (max-width: 900px) {
+  .cs .stage { grid-template-columns: minmax(0, 1fr); }
+  .cs .chartcol { height: 56dvh; min-height: 340px; }
+  .cs .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .cs .howto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .cs .acct { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .cs .acct > div { padding: 10px; }
+  .cs .acct b { font-size: 17px; }
+  .cs .hud .pill.score { display: none; }
+  .cs .hud { gap: 6px; }
+  .cs .hearts svg { width: 16px; height: 16px; }
+  .cs .pill { padding: 4px 10px; } .cs .pill b { font-size: 14px; }
+  .cs .ring { right: 66px; width: 52px; height: 52px; top: 10px; }
+  .cs .callout { top: 12px; left: 14px; transform: none; font-size: 26px; }
+  .cs .caption { bottom: 26px; font-size: 14px; padding: 10px 12px; }
+  .cs .bs button { min-height: 64px; font-size: 22px; }
+  .cs .cs-stats b { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .cs .stamp.show, .cs .bigstars span.on, .cs .caption.in, .cs .hearts .lose { animation: none; opacity: 1; } }
+
+/* inside a level the game takes the whole screen: the site header and phone tab bar step aside */
+body.cs-playing #twNav, body.cs-playing #bottom-tab-bar, body.cs-playing .legal-footer { display: none !important; }
+body[data-page="learn"] { background: var(--c-canvas, #14213d); }
+
+/* the site's pill buttons (console.css) win over .cs .btn; keep our sizes inside Chart School */
+html:root .cs .btn { min-height: 46px; padding: 0 22px; font-size: 15px; }
+html:root .cs .btn.small { min-height: 36px; padding: 0 14px; font-size: 13px; }
+html:root .cs .btn.block { width: 100%; }
