@@ -438,6 +438,7 @@
 
     async function loadProfileTab() {
       const player = TW.getPlayer();
+      if (!player) return; // logged out: the page is already redirecting to log in
       document.getElementById('pUsername').value = player.username;
       document.getElementById('pEmail').value = player.email || '';
       try {
@@ -478,6 +479,7 @@
       const val = e.target.value.trim();
       const el = document.getElementById('usernameAvailability');
       const me = TW.getPlayer();
+      if (!me) return;
       if (val === me.username || val.length < 3) { el.textContent = ''; return; }
       el.textContent = 'Checking...';
       try {
@@ -776,6 +778,7 @@
 
     async function load2fa() {
       const player = TW.getPlayer();
+      if (!player) return;
       const statusEl = document.getElementById('twofaStatus');
       const areaEl = document.getElementById('twofaSetupArea');
       statusEl.textContent = player.totp_enabled ? '✅ Enabled' : '❌ Not enabled';
