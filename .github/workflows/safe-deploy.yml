@@ -63,7 +63,25 @@ jobs:
           START=$(date +%s)
           elapsed() { echo $(( $(date +%s) - START )); }
 
-          code=$(curl -s -o status.json -w '%{http_code}' --max-time 20 "$SITE/api/deploy/status" || echo 000)
+          # Always talk https to the bare host: an http:// address gets a 301
+          # redirect from Railway with an empty body, which looked like "no
+          # answer" and failed every deploy on 2026-12-03.
+          SITE="${SITE%/}"
+          case "$SITE" in
+            http://*) SITE="https://${SITE#http://}" ;;
+            https://*) ;;
+            *) SITE="https://$SITE" ;;
+          esac
+
+          # curl already prints 000 when it gets no answer (an extra
+          # "|| echo 000" made that 000000, which slipped past this check)
+          code=$(curl -s -o status.json -w '%{http_code}' --max-time 20 "$SITE/api/deploy/status")
+          code=${code:-000}
+          echo "Status check: HTTP $code"
+          if [ "$code" -ge 300 ] && [ "$code" -lt 400 ]; then
+            echo "::error::The deploy address answered with a redirect (HTTP $code). Set DEPLOY_ORIGIN_URL to the service's https:// Railway address. Deploy skipped."
+            exit 1
+          fi
 
           if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
             echo "Live server not reachable ($code): nothing running to protect, deploying."
@@ -91,9 +109,12 @@ jobs:
             exit 1
           fi
 
+          # a secret pasted with a trailing newline or spaces must not break the header
+          TOKEN=$(printf '%s' "$TOKEN" | tr -d '\r\n' | sed 's/^ *//; s/ *$//')
           drain() {
             curl -s --max-time 20 -X POST "$SITE/api/deploy/drain" \
               -H "Content-Type: application/json" -H "x-deploy-token: $TOKEN" \
+              -w '\nHTTP %{http_code}' \
               -d "{\"on\": $1, \"ttlSeconds\": $2, \"reason\": \"deploy ${GITHUB_SHA::7}\"}"
             echo
           }
@@ -109,7 +130,8 @@ jobs:
             if echo "$resp" | grep -qi 'just a moment\|cf-chl\|challenge-platform\|<html'; then why="Cloudflare answered with a challenge page instead of the game server (bot protection is blocking GitHub's runner). Fix: set the repository variable DEPLOY_ORIGIN_URL to the game service's Railway address"
             elif echo "$resp" | grep -q '"Forbidden"'; then why="the game server rejected the token: DEPLOY_DRAIN_TOKEN on Railway and the GitHub secret are different"
             elif echo "$resp" | grep -q 'not configured'; then why="DEPLOY_DRAIN_TOKEN is not set on the Railway game service (or it was not redeployed after setting it)"
-            elif [ -z "$resp" ]; then why="no answer from $SITE within 20 seconds"
+            elif echo "$resp" | grep -q 'HTTP 000'; then why="no answer from the game server within 20 seconds"
+            elif echo "$resp" | grep -q 'HTTP 3[0-9][0-9]'; then why="the game server answered with a redirect: DEPLOY_ORIGIN_URL must be its https:// Railway address"
             else why="unexpected answer: $(echo "$resp" | tr -d '\r\n' | cut -c1-120)"; fi
             echo "::error::Cause: $why"
             echo "::error::The live server did not confirm the pause (is DEPLOY_DRAIN_TOKEN set on Railway with the same value as the GitHub secret, and deployed?). Deploy skipped."
