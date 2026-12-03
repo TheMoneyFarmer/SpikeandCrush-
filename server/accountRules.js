@@ -95,7 +95,8 @@ async function breachedCount(password, { fetchImpl = fetch, timeoutMs = 3000 } =
 const BREACHED_MESSAGE = 'That password has appeared in a data breach, so it is easy to guess. Please choose a different one.';
 
 // Sign-ups per network per day, counted on a hashed address.
-function createSignupLimiter({ perDay = Number(process.env.SIGNUP_PER_NETWORK_DAY) || 10, now = () => Date.now() } = {}) {
+// Default 25: shared mobile networks and event Wi-Fi put many real players behind one address.
+function createSignupLimiter({ perDay = Number(process.env.SIGNUP_PER_NETWORK_DAY) || 25, now = () => Date.now() } = {}) {
   const hits = new Map();
   const salt = crypto.randomBytes(16).toString('hex');
   const key = (ip) => crypto.createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 20);

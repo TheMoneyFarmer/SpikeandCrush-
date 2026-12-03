@@ -4376,7 +4376,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Live connections per network address and per account (security pass B4.1), so
 // one script can't hold thousands of sockets open. Normal players use 1 to 3.
-const SOCKETS_PER_IP = Math.max(5, Number(process.env.SOCKETS_PER_IP) || 50);
+const SOCKETS_PER_IP = Math.max(5, Number(process.env.SOCKETS_PER_IP) || 200); // carrier NAT: many phones share one address
 const SOCKETS_PER_PLAYER = Math.max(2, Number(process.env.SOCKETS_PER_PLAYER) || 12);
 const socketsByIp = new Map();
 const socketsByPlayer = new Map();
