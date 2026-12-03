@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Integrity — Spike &amp; Crush Admin</title>
+<link rel="icon" href="/icons/admin.svg" type="image/svg+xml" />
+<link rel="icon" href="/icons/admin-32.png" type="image/png" sizes="32x32" />
+<link rel="stylesheet" href="css/admin-base.css" />
+<link rel="stylesheet" href="css/admin-tables.css" />
+<link rel="stylesheet" href="css/admin-components.css" />
+<link rel="stylesheet" href="css/admin-console.css" />
+<style>
+  .ig-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .ig-card { padding: 14px 16px; margin-bottom: 10px; }
+  .ig-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .ig-kind { font-weight: 700; }
+  .ig-score { font-size: 12px; opacity: .75; }
+  .ig-players a { margin-right: 10px; }
+  .ig-ev { font-size: 12px; opacity: .8; margin: 6px 0; word-break: break-word; }
+  .ig-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .ig-actions input { flex: 1; min-width: 180px; }
+  .ig-status { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.08); }
+</style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar" data-active="integrity"></aside>
+    <main class="admin-main">
+      <div class="admin-topbar" id="adminTopbar"></div>
+      <div class="admin-content">
+        <p class="text-secondary" style="margin-top:0;max-width:760px;">Patterns worth a human look: the same pair meeting again and again, one player nearly always ahead of another, cards aimed at the same target, accounts on one network playing each other, and trading that looks scripted. These are <b>never</b> automatic bans. To ban, open the player and use the ban button there, with a reason. Single-match flags (big P&amp;L swings, shared IP in one match) are in <a href="/matches.html?tab=flagged">Flagged Matches</a>.</p>
+        <div class="ig-bar">
+          <label>Window <select id="igDays"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option><option value="60">60 days</option></select></label>
+          <label>Show <select id="igStatus"><option value="open" selected>Open</option><option value="reviewed">Reviewed</option><option value="warned">Warned</option><option value="dismissed">Dismissed</option><option value="all">All</option></select></label>
+          <span class="text-secondary" id="igSummary"></span>
+          <a class="btn btn-outline" id="igReports" href="/players.html?tab=reports">Player reports</a>
+        </div>
+        <div id="igNotice"></div>
+        <div id="igList"><div class="empty-state">Loading…</div></div>
+      </div>
+    </main>
+  </div>
+  <script src="js/time-ago.js"></script>
+  <script src="js/admin-api.js"></script>
+  <script src="js/admin-auth.js"></script>
+  <script src="js/admin-nav.js"></script>
+  <script>
+    Admin.renderNav();
+    Admin.renderTopbar('Integrity');
+    const esc = Admin.escapeHtml;
+    let current = [];
+    let canEdit = false;
+
+    function evidenceText(f) {
+      const e = f.evidence || {};
+      const parts = [];
+      if (e.count != null) parts.push(`${e.count} times`);
+      if (e.meetings != null) parts.push(`${e.meetings} meetings, ahead ${Math.round((e.aheadShare || 0) * 100)}%`);
+      if (e.first) parts.push(`from ${Admin.formatDate(e.first)}`);
+      if (e.last) parts.push(`to ${Admin.formatDate(e.last)}`);
+      if (e.meanMs != null) parts.push(`mean gap ${e.meanMs} ms, spread ${e.spread}`);
+      if (e.sameDevice) parts.push('same device');
+      if (Array.isArray(e.days)) parts.push(e.days.map((d) => `${d.day}: ${d.hours} hours`).join(', '));
+      const matches = (e.matches || []).slice(0, 8).map((id) => `<a href="/match-detail.html?id=${encodeURIComponent(id)}">${esc(String(id).slice(0, 8))}</a>`).join(' ');
+      return `${esc(parts.join(' · '))}${matches ? `<br>Matches: ${matches}${(e.matches || []).length > 8 ? ' …' : ''}` : ''}`;
+    }
+
+    function render(d) {
+      current = d.flags;
+      canEdit = d.canEdit;
+      document.getElementById('igSummary').textContent = `${d.flags.length} flags from ${d.matchesScanned} matches and ${d.playersScanned} players`;
+      document.getElementById('igReports').textContent = `Player reports${d.openReports ? ` (${d.openReports} open)` : ''}`;
+      document.getElementById('igNotice').innerHTML = d.storage ? '' : '<div class="panel ig-card">Reviews can\'t be saved yet: run <code>supabase/migrations/20261121120000_integrity_flags.sql</code> in the Supabase SQL editor. Flags still show.</div>';
+      const list = document.getElementById('igList');
+      if (!d.flags.length) { list.innerHTML = '<div class="empty-state">Nothing to review in this window.</div>'; return; }
+      list.innerHTML = d.flags.map((f, i) => `
+        <div class="panel ig-card" data-i="${i}">
+          <div class="ig-top">
+            <span><span class="ig-kind">${esc(f.label)}</span> <span class="ig-status">${esc(f.review.status)}</span></span>
+            <span class="ig-score">Strength ${Math.round(f.score * 100)}%</span>
+          </div>
+          <div>${esc(f.summary)}</div>
+          <div class="ig-players">${f.players.map((p) => `<a href="/player-detail.html?id=${encodeURIComponent(p.id)}">${esc(p.username)}</a>${p.banned ? ' (banned)' : ''}`).join('')}</div>
+          <div class="ig-ev">${evidenceText(f)}</div>
+          ${f.review.note ? `<div class="ig-ev">Note: ${esc(f.review.note)} (${esc(f.review.reviewed_by || '')})</div>` : ''}
+          ${canEdit ? `<div class="ig-actions">
+            <input type="text" maxlength="500" placeholder="Note (needed to dismiss or warn)" aria-label="Note" />
+            <button class="btn" data-act="review">Mark reviewed</button>
+            <button class="btn" data-act="dismiss">Dismiss</button>
+            <button class="btn btn-primary" data-act="warn">Send fair-play warning</button>
+            <span class="text-secondary" role="status" style="font-size:12px"></span>
+          </div>` : ''}
+        </div>`).join('');
+    }
+
+    async function load() {
+      document.getElementById('igList').innerHTML = '<div class="empty-state">Checking recent matches…</div>';
+      try {
+        render(await Admin.api(`/integrity?days=${document.getElementById('igDays').value}&status=${document.getElementById('igStatus').value}`));
+      } catch (e) {
+        document.getElementById('igList').innerHTML = `<div class="empty-state">${esc(e.message)}</div>`;
+      }
+    }
+
+    document.getElementById('igList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const card = btn.closest('[data-i]');
+      const f = current[Number(card.dataset.i)];
+      const status = card.querySelector('[role="status"]');
+      btn.disabled = true;
+      try {
+        await Admin.api('/integrity/action', { method: 'POST', body: { key: f.key, kind: f.kind, playerIds: f.playerIds, score: f.score, evidence: f.evidence, action: btn.dataset.act, note: card.querySelector('input').value } });
+        status.textContent = 'Saved.';
+        setTimeout(load, 600);
+      } catch (err) {
+        status.textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+    document.getElementById('igDays').addEventListener('change', load);
+    document.getElementById('igStatus').addEventListener('change', load);
+    load();
+  </script>
+</body>
+</html>

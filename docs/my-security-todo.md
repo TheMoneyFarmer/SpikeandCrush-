@@ -21,3 +21,17 @@ Short and in order of importance. No secrets in this file. Tick each one when do
   - Security > WAF > Rate limiting rules: add rules for `/api/auth/*`, `/api/support/messages`, `/api/sponsors/lead` and `/api/leads`, for example 30 requests a minute per IP. The app limits these too.
   - Zero Trust > Access: protect `admin.spikeandcrush.com` with an email one-time-PIN policy for your own address, if you can (the free plan allows 50 users).
 - [ ] **8. Two-factor authentication** on GitHub, Railway, Supabase, Cloudflare, Resend, the Claude Console, your email and your domain registrar. Use an authenticator app, and keep the recovery codes offline.
+- [ ] **9. Email DNS** (checked 2026-11-22, at your DNS host):
+  - **SPF:** the sending subdomain `send.spikeandcrush.com` has SPF, but the bare domain has none. Add a TXT record on `spikeandcrush.com`: `v=spf1 include:amazonses.com -all`.
+  - **DKIM:** a key is published (`resend._domainkey`). Nothing to do.
+  - **DMARC:** set to `p=quarantine`, with reports going to `onsecureserver.net`, which is GoDaddy's old default. Change the `rua` address to your own, watch the reports for two weeks, then raise the policy to `p=reject`.
+  - **CAA:** none. Add CAA records allowing only `letsencrypt.org`, `pki.goog`, `ssl.com` and `sectigo.com`, the authorities Cloudflare and Railway use.
+- [ ] **10. Lookalike domains.** All of these were unregistered on 2026-11-22. Register at least `spikeandcrush.co`, `spikeandcrush.gg`, `spikeandcrush.net`, `spike-and-crush.com` and `spikecrush.com`, and point them at the main site. Also turn on **registrar lock** and **auto-renew** for `spikeandcrush.com`.
+- [ ] **11. GitHub.**
+  - Settings > Branches: protect `main` and require the CI and Safe deploy checks.
+  - Settings > Code security: turn on **secret scanning** and **push protection**.
+  - Dependabot pull requests now arrive weekly (`.github/dependabot.yml`).
+- [ ] **12. Run the SQL** `supabase/migrations/20261121120000_integrity_flags.sql` on dev and prod, so the Integrity page can save reviews.
+- [ ] **13. Test restore.**
+  - Supabase > Database > Backups: restore the latest backup into a **new** scratch project.
+  - Compare the counts of players, matches and coin_transactions with production. See `docs/incident-runbook.md` section 6.

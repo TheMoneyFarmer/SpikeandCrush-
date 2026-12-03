@@ -854,13 +854,14 @@ button { font: inherit; }
       <div class="pw-meter" aria-hidden="true"><i id="lpPwBar"></i></div>
       <ul class="pw-rules" id="lpPwRules"><li data-rule="len">At least 8 characters</li><li data-rule="mix">Letters and at least one number</li><li data-rule="strong" id="lpPwStrength">Strength: too short</li></ul></div>
     <label class="lp-agree" style="display:flex;gap:10px;align-items:flex-start;margin:.6rem 0;font-size:13px;line-height:1.45"><input type="checkbox" id="lpRegisterTerms" required style="width:18px;height:18px;margin-top:2px;flex:none" data-required-message="Please agree to the Terms and Privacy Policy to continue."> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+    <label class="lp-agree" style="display:flex;gap:10px;align-items:flex-start;margin:.6rem 0;font-size:13px;line-height:1.45"><input type="checkbox" id="lpRegisterAge" required style="width:18px;height:18px;margin-top:2px;flex:none" data-required-message="You must be 18 or older to play."> <span>I am 18 or older</span></label>
     <div id="lpTurnstile" hidden style="margin:.5rem 0;min-height:65px"></div>
     <div class="err" id="lpRegisterError" role="alert"></div>
     <button class="btn btn-primary submit" type="submit" id="lpRegisterSubmit">Create account</button>
     <p class="lp-switch">Already have an account? <a href="#" onclick="showForm('login');return false;">Sign in</a></p>
   </form>
 
-  <p class="legal">By continuing you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>. Simulated trading environment. Not financial advice. 18+.</p>
+  <p class="legal">By continuing you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a> and confirm you are 18 or older. Simulated trading environment. Not financial advice. 18+.</p>
 </aside>
 
 <script src="/js/form-state.js"></script>
@@ -1193,7 +1194,7 @@ async function handleLpRegister(e) {
   btn.disabled = true; btn.textContent = 'Creating account…';
   try {
     const turnstileToken = await lpTurnstileToken();
-    const data = await TW.api('/api/auth/register', { method: 'POST', body: { username, email, password, turnstileToken, termsAccepted: true, firstTouch: window.SCAnalytics ? SCAnalytics.firstTouch() : (function(){try{return JSON.parse(localStorage.getItem('sc_ft')||sessionStorage.getItem('sc_ft')||'null')}catch(e){return null}})() } });
+    const data = await TW.api('/api/auth/register', { method: 'POST', body: { username, email, password, turnstileToken, termsAccepted: true, ageConfirmed: document.getElementById('lpRegisterAge').checked === true, firstTouch: window.SCAnalytics ? SCAnalytics.firstTouch() : (function(){try{return JSON.parse(localStorage.getItem('sc_ft')||sessionStorage.getItem('sc_ft')||'null')}catch(e){return null}})() } });
     lpTurnstileReset();
     if (data.needsVerification) {
       location.href = '/thanks/signup';

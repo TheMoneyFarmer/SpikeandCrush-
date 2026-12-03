@@ -56,5 +56,5 @@ test('Google sign-ups from the drawer record Terms acceptance; other routes do n
   const server = read('server/index.js');
   const oauth = server.slice(server.indexOf("app.post('/api/auth/oauth-callback'"));
   assert.match(oauth.slice(0, 3000), /createPlayer[\s\S]{0,120}recordTermsAcceptance\(player, req\.body\?\.termsAccepted\)/);
-  assert.match(server, /async function recordTermsAcceptance\(player, accepted\) \{\s*if \(accepted !== true\) return;/);
+  assert.match(server, /async function recordTermsAcceptance\(player, accepted(?:, ageConfirmed = accepted)?\) \{\s*if \(accepted !== true\) return;/);
 });

@@ -30,3 +30,49 @@ This builds on `docs/security/README.md` (security checklist, 12 November) and `
 | A5 Dashboard checklist | DONE | `docs/my-security-todo.md` | |
 
 **Secrets to rotate now:** none found. Revoke the unused Stripe keys.
+
+## Section B: game integrity, abuse, accounts, resilience, privacy
+
+Attack and abuse tests ran against a local server on the **dev** database only. Production was only probed with read-only GET and HEAD requests.
+
+| Item | Before | After | Evidence | Files |
+|---|---|---|---|---|
+| B1.1 Server price and timing | PROVEN | PASS + FIXED | The order payload has no price or time field. A forged price of 0.000001 and timestamp 0 filled at the server price. **New** price age rule: orders are refused while the last price is over 2 s old after a stall (closing never refused). | `server/gameEngine.js`, `test/integrity-b1-price.test.js` |
+| B1.2 Latency advantage | NOT MEASURED | MEASURED | 53 instruments, 30 matches: an order arriving 380 ms later fills at a different price 82% of the time, about $4.84 per lot on average (gold up to $20). The difference is random in direction. A "fill at the price the client saw" window would let cheaters pick prices, so nothing was changed. | `scratchpad latency.js` |
+| B1.3 Forged socket events | PARTIAL | PASS | Unknown event ignored. A trade into another player's match refused. Malformed payload refused. 300 KB message: socket dropped. 1,000 events in a burst: 960 refused "Slow down". Server healthy, 0 coins changed. | `scratchpad attackB.js` |
+| B1.4 Races and double spend | PARTIAL | PASS | 50 parallel streak claims paid once (+5). 50 parallel Quick War joins gave 1 seat and 1 fee (10 coins). Every coin move goes through `coin_apply` with an idempotency key (audit of 8 Nov). | |
+| B1.5 Collusion | NOT DONE | DONE | Admin **Integrity** page flags repeat pairs, win-trading, card targeting by one player or a group, and shared network or device. Never auto-bans; review, dismiss and warn are audit-logged. Staged cheaters on dev were all flagged. Private rooms confirmed unranked. | `server/integrity.js`, `admin/integrity.html`, `admin/routes/integrity.js` |
+| B1.6 Bots and EAs | NOT DONE | DONE | Machine-regular timing, inhumanly fast actions, round-the-clock trading, identical openings. A staged script was flagged; irregular human play was not. Aggregate timing only, no keystroke logging. | same |
+| B1.7 Leak paths | PARTIAL | FIXED | Other players' positions, unused cards and account numbers were already hidden. **Fixed:** a private room's join code was shown to anyone by match id; now only its own players get it. | `server/gameEngine.js` |
+| B1.8 Immutable records | PARTIAL | PARTIAL | Coin moves are append-only through `coin_apply`, and corrections are new rows. Not done: a database trigger blocking UPDATE and DELETE, because account deletion cascades through `coin_transactions` today. It needs an anonymise-on-delete design first (see B6.1). | |
+| B2.1 Welcome-bonus farming | PARTIAL | FIXED | Email verification and Turnstile already existed. **New:** disposable inboxes refused, 10 sign-ups per network per day. **Not changed (your decision):** releasing the 500 coins after the first match instead of at sign-up. | `server/accountRules.js` |
+| B2.2 Mission caps | PROVEN | PROVEN | `test/fire` engine tests: per-minute and per-match caps, never twice for one trade. | |
+| B2.3 Referral abuse | PROVEN | PROVEN | Invite reward only after the friend finishes a real match with another real player, 50 max (invite rules). | |
+| B2.4 `/go/` open redirect | UNTESTED | PASS | 40 path and query tricks across `/go/:id`, `/go/l/` and `/go/c/`: none leave the site. The destination is only ever the stored one. Bot user agents are already excluded from counts. | |
+| B2.5 One entry per person | PARTIAL | PARTIAL | Competition entry is one per account. Duplicate-person checks now show on the Integrity page (shared network or device). | |
+| B3.1 Credential stuffing | PARTIAL | FIXED | Login limits per IP and account already existed, with generic errors. **New:** breached passwords refused at sign-up, change and reset. Have I Been Pwned range API, 5-character prefix only. | |
+| B3.2 2FA | PARTIAL | PARTIAL | Optional player 2FA exists. Admin 2FA is mandatory (enrolment forced at login) and wrong codes are rate-limited. **Missing:** recovery codes (needs a column). | |
+| B3.3 New-device alerts | NOT DONE | DONE | Email on a new browser and device (device and country only). **New** "Sign out all other devices"; on dev the other device could no longer refresh its sign-in. | `server/loginAlerts.js` |
+| B3.4 Takeover paths | PROVEN | PROVEN | Email and password changes need the current password and notify the old email. Reset never reveals whether an account exists. Staff can't see or set passwords. | |
+| B3.5 Names | PARTIAL | FIXED | Character rules already existed. **New:** reserved and staff look-alike names, partner names and offensive names refused (normalised: Adm1n, SUPPORT_). | |
+| B3.6 Report, block, mute | PROVEN | PROVEN | Reports queue in admin Players. Blocks hide players from each other and stop requests and invites. The Integrity page links to the reports. | |
+| B3.7 Age gate | NOT DONE | DONE | Required "I am 18 or older" at sign-up; the Google line confirms it. Only the time it was declared is stored. `[LEGAL REVIEW]` UAE rules on minors. Not added yet at the competition claim step. | |
+| B4.1 WebSocket hardening | PARTIAL | FIXED | Auth on connect, origin check, 100 KB messages and per-socket rate limits already existed. **New:** 50 connections per address and 12 per account. 5,000 junk connections refused in 2 s and the server stayed healthy. | |
+| B4.2 Request limits | PROVEN | PROVEN | JSON 200 KB, avatar 2 MB, limits on every public form and route (security checklist item 8). | |
+| B4.3 Browser protections | PARTIAL | PARTIAL | CSP, frame-ancestors none, nosniff, Referrer-Policy and Permissions-Policy are all live. Scripts are pinned with SRI. Inline scripts are still allowed, because 60 pages use them. | |
+| B4.4 Object and property access | PARTIAL | FIXED | **Critical, fixed and live 2026-11-21:** public profiles returned email, login id, ban, 2FA, coins and settings to anyone. A's requests for B's coins, matches and admin functions are refused. | `server/publicProfile.js` |
+| B4.5 SSRF | PROVEN | PROVEN | The server only fetches fixed hosts (Resend, Anthropic, Have I Been Pwned, Cloudflare). No user-supplied URL is ever fetched. | |
+| B4.6 Supply chain | PARTIAL | FIXED | `npm ci` and `npm audit` (high) in CI, secret scan in CI and pre-commit, no install scripts. **New:** Dependabot. Branch protection and GitHub push protection are your steps. | `.github/dependabot.yml` |
+| B4.7 Email DNS | UNVERIFIED | REPORTED | DKIM present, DMARC quarantine. **No SPF on the bare domain, and no CAA records.** Steps in `docs/my-security-todo.md` item 9. | |
+| B4.8 Lookalike domains | UNVERIFIED | REPORTED | 13 lookalikes checked, all unregistered. You need to register them (item 10). | |
+| B5.1 Backups and restore drill | UNVERIFIED | UNVERIFIED | Supabase Pro daily backups (owner kept Pro). The restore drill needs the dashboard (item 13). Recovery point is up to 24 hours. Point-in-time recovery is a paid add-on and was declined. | |
+| B5.2 Kill switches | PARTIAL | FIXED | Mode, Discover, sponsor and AI switches already existed. **New:** maintenance mode, sign-ups and claimable rewards. Live in 1.8 s, off in 4.6 s, reason required, audit-logged. Running matches always finish. | `server/featureFlags.js`, admin System |
+| B5.3 Staging | PARTIAL | PARTIAL | A separate dev Supabase project with its own keys exists. There is no separate Railway staging service. Migrations are written to be safe to run again; written rollbacks are not done. | |
+| B5.4 Monitoring | PARTIAL | PARTIAL | UptimeRobot is set up (owner). Server error and alert emails exist. No front-end error tracking service (Sentry) yet. | |
+| B5.5 Load test | PROVEN | PROVEN | `docs/CAPACITY.md`: 2,000 live matches at 38% of a core and 461 MB; 8,000 sockets. | |
+| B5.6 Incident runbook | NOT DONE | DONE | `docs/incident-runbook.md`, with a breach checklist and a template for telling players. | |
+| B5.7 Admin safety | PARTIAL | PARTIAL | The admin audit log records every action, and the new actions need a reason. **Missing:** second-admin approval for balance corrections. | |
+| B6.1 Export and delete | PARTIAL | FIXED | Self-service delete already existed. **New:** "Download my data", own data only, 3 an hour, no secrets. Admin request queue and anonymised deletion: not done. | |
+| B6.2 Processors and AI redaction | PARTIAL | FIXED | `docs/security/processors.md`. **Fixed:** the support chat now masks emails, passwords, login tokens, API keys and phone numbers before the Claude API (only cards and bank numbers were masked before). | `server/support/safety.js` |
+| B6.3 Consent and notices | PROVEN | PROVEN | The cookie banner gates Google Analytics; our own analytics is cookieless. A "Simulated trading, not financial advice, 18+" line is on sign-up. `[LEGAL REVIEW]` the wording. | |
+| B6.4 Breach checklist | NOT DONE | DONE | In the incident runbook. | |

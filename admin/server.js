@@ -300,6 +300,7 @@ app.use('/api', supportAgentGuard);
 app.use('/api/dashboard', require('./routes/dashboard')());
 app.use('/api/players', require('./routes/players')());
 app.use('/api/matches', require('./routes/matches')());
+app.use('/api/integrity', require('./routes/integrity')());
 app.use('/api/records', require('./routes/records')());
 app.use('/api/prefs', require('./routes/prefs')());
 app.use('/api/tournaments', require('./routes/tournaments')());

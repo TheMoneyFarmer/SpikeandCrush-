@@ -47,6 +47,46 @@ const tournament = require('./tournament');
 const presence = require('./presence');
 const friendsHub = require('./friendsHub');
 const { publicProfilePlayer } = require('./publicProfile');
+const accountRules = require('./accountRules');
+// Admin switches: maintenance, sign-ups, claimable rewards (server/featureFlags.js).
+const loginAlerts = require('./loginAlerts');
+const maybeLoginAlert = loginAlerts.createLoginAlerts({
+  loadRecent: (playerId) => db.getLoginHistory(playerId, 30),
+  send: (mail) => sendEmail({ ...mail, idempotencyKey: `login-alert:${mail.to}:${Math.floor(Date.now() / 60000)}` }),
+});
+const featureFlags = require('./featureFlags');
+const flags = featureFlags.createFlags({
+  load: async () => (db.isConfigured ? await db.getAppSetting(featureFlags.SETTING_KEY) : null),
+});
+flags.start();
+function blockedByMaintenance(res) {
+  const f = flags.get();
+  if (!f.maintenance) return false;
+  res.status(503).json({ error: featureFlags.MESSAGES.maintenance(f), maintenance: true });
+  return true;
+}
+const maintenanceGate = (req, res, next) => (blockedByMaintenance(res) ? undefined : next());
+const rewardsGate = (req, res, next) => {
+  if (flags.get().coinRewards) return next();
+  res.status(503).json({ error: featureFlags.MESSAGES.coinRewards, paused: true });
+};
+const signupLimiter = accountRules.createSignupLimiter();
+// Sponsor and partner names nobody may take as a username (cached 10 minutes).
+let partnerNamesCache = { at: 0, names: [] };
+async function partnerNames() {
+  if (Date.now() - partnerNamesCache.at < 10 * 60 * 1000 || !db.isConfigured) return partnerNamesCache.names;
+  try {
+    const { data } = await supabaseAdmin.from('sponsors').select('name');
+    partnerNamesCache = { at: Date.now(), names: (data || []).map((r) => r.name).filter(Boolean) };
+  } catch (e) {
+    partnerNamesCache.at = Date.now();
+  }
+  return partnerNamesCache.names;
+}
+async function breachedProblem(password) {
+  const n = await accountRules.breachedCount(password);
+  return n && n > 0 ? accountRules.BREACHED_MESSAGE : null;
+}
 const { INVITE_REWARD_COINS, INVITE_MAX_PAID } = require('./referralRules');
 
 const PORT = process.env.PORT || 3000;
@@ -537,6 +577,13 @@ app.get('/sw.js', (req, res) => {
   res.setHeader('Service-Worker-Allowed', '/');
   res.send(swSource.split('__SW_VERSION__').join(SW_VERSION));
 });
+app.use((req, res, next) => {
+  if (req.method === 'GET' && /^\/(play|trading-floor)\/?$/.test(req.path) && flags.get().maintenance) {
+    res.status(503).set('Cache-Control', 'no-store');
+    return res.sendFile(path.join(__dirname, '..', 'client', 'maintenance.html'));
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, '..', 'client'), { index: false, maxAge: '5m', dotfiles: 'ignore' }));
 
 // Clean URL routes for the new pages (kept alongside the original .html
@@ -800,16 +847,22 @@ async function sendWelcomeEmail(player) {
 }
 
 // Never fatal: a sign-up must not fail over this record.
-async function recordTermsAcceptance(player, accepted) {
+// The 18+ declaration (security pass B3.7) is kept with it: only that it was
+// declared and when, in the player's settings. Nothing else about age is stored.
+async function recordTermsAcceptance(player, accepted, ageConfirmed = accepted) {
   if (accepted !== true) return;
   try {
-    await db.updatePlayer(player.id, { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() });
+    const now = new Date().toISOString();
+    const fields = { terms_version: TERMS_VERSION, terms_accepted_at: now };
+    if (ageConfirmed === true) fields.settings = { ...(player.settings || {}), ageConfirmedAt: now };
+    await db.updatePlayer(player.id, fields);
   } catch (e) {
     console.error('[terms record]', e.message);
   }
 }
 
 app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
+  if (!flags.get().signups) return res.status(503).json({ error: featureFlags.MESSAGES.signups, paused: true });
   try {
     const { username, email, password, turnstileToken } = req.body || {};
     if (!(await verifyTurnstile(turnstileToken, clientIp(req)))) {
@@ -835,6 +888,20 @@ app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
     const pwProblem = recovery.passwordProblem(password);
     if (pwProblem) {
       return res.status(400).json({ error: pwProblem });
+    }
+    if (req.body?.ageConfirmed !== true) {
+      return res.status(400).json({ error: 'You must be 18 or older to play. Please confirm your age.', field: 'age' });
+    }
+    const badName = accountRules.nameProblem(username, await partnerNames());
+    if (badName) return res.status(400).json({ error: badName, field: 'username' });
+    if (accountRules.isDisposableEmail(email)) {
+      return res.status(400).json({ error: 'Please use a permanent email address. Temporary inboxes are not accepted.', field: 'email' });
+    }
+    const breached = await breachedProblem(password);
+    if (breached) return res.status(400).json({ error: breached, field: 'password' });
+    // Counted last, so a typo above doesn't use up the day's sign-ups for this network.
+    if (!signupLimiter.take(clientIp(req))) {
+      return res.status(429).json({ error: 'Too many new accounts from this network today. Please try again tomorrow.' });
     }
 
     // Email first: someone retrying their own unverified sign-up then gets their username back too.
@@ -875,7 +942,7 @@ app.post('/api/auth/register', authLimiter, requireDb, async (req, res) => {
       return res.status(503).json({ error: 'We could not send your verification email. Please try again in a few minutes.' });
     }
 
-    await recordTermsAcceptance(player, req.body?.termsAccepted);
+    await recordTermsAcceptance(player, req.body?.termsAccepted, req.body?.ageConfirmed);
     await attachInvite(req, res, player);
 
     // Referral attribution: if this browser arrived via a partner's /r/:code
@@ -976,6 +1043,7 @@ app.post('/api/auth/login', authLimiter, loginAccountLimiter, loginAccountGlobal
       }
     }
 
+    maybeLoginAlert({ player, userAgent: req.headers['user-agent'], countryCode: req.headers['cf-ipcountry'] });
     const session = await db.createSession({ playerId: player.id, userAgent: req.headers['user-agent'], ip: clientIp(req) });
     await db.recordLoginEvent({ playerId: player.id, ip: clientIp(req), userAgent: req.headers['user-agent'] });
     atrack('login', { req, userId: player.id, props: { method: 'password' } });
@@ -1113,7 +1181,7 @@ async function sendResetLink(email, siteUrl) {
 // the password, signs out every other device and sends a confirmation.
 app.post('/api/auth/complete-reset', authLimiter, requireDb, authenticate, async (req, res) => {
   const { password } = req.body || {};
-  const problem = recovery.passwordProblem(password);
+  const problem = recovery.passwordProblem(password) || (await breachedProblem(password));
   if (problem) return res.status(400).json({ error: problem });
   const token = (req.headers.authorization || '').slice(7);
   const claims = recovery.tokenClaims(token);
@@ -1247,7 +1315,9 @@ app.post('/api/auth/oauth-callback', authLimiter, requireDb, async (req, res) =>
     if (error || !user) return res.status(401).json({ error: 'Invalid or expired token' });
 
     const existing = await db.getPlayerBySupabaseUserId(user.id);
+    if (!existing && !flags.get().signups) return res.status(503).json({ error: featureFlags.MESSAGES.signups, paused: true });
     if (existing) {
+      maybeLoginAlert({ player: existing, userAgent: req.headers['user-agent'], countryCode: req.headers['cf-ipcountry'] });
       atrack('login', { req, userId: existing.id, props: { method: 'google' } });
       return res.json({ player: await withEquippedCosmetics(existing) });
     }
@@ -1261,6 +1331,7 @@ app.post('/api/auth/oauth-callback', authLimiter, requireDb, async (req, res) =>
     const name = req.body?.name || user.user_metadata?.full_name || user.user_metadata?.name;
     const email = user.email;
     let baseUsername = (name || email?.split('@')[0] || 'trader').replace(/[^a-zA-Z0-9]/g, '').slice(0, 15) || 'trader';
+    if (baseUsername.length < 3 || accountRules.nameProblem(baseUsername, await partnerNames())) baseUsername = 'trader';
     let username = baseUsername;
     let counter = 1;
     while (await db.getPlayerByUsername(username)) {
@@ -1328,7 +1399,7 @@ function recordEntryPaid(matchId, playerId, key, entryCoins) {
   return true;
 }
 
-app.post('/api/match/create', deployDrain.blockNewMatches, opsMonitor.blockNewMatchesWhenFull, requireDb, authenticate, async (req, res) => {
+app.post('/api/match/create', maintenanceGate, deployDrain.blockNewMatches, opsMonitor.blockNewMatchesWhenFull, requireDb, authenticate, async (req, res) => {
   try {
     const player = await db.getPlayerById(req.tokenPlayer.id);
     if (!player) return res.status(404).json({ error: 'Player not found' });
@@ -1409,7 +1480,7 @@ app.post('/api/match/create', deployDrain.blockNewMatches, opsMonitor.blockNewMa
   }
 });
 
-app.post('/api/match/join', requireDb, authenticate, async (req, res) => {
+app.post('/api/match/join', maintenanceGate, requireDb, authenticate, async (req, res) => {
   try {
     const { roomCode } = req.body || {};
     if (!roomCode) return res.status(400).json({ error: 'roomCode is required' });
@@ -1473,6 +1544,8 @@ app.patch('/api/player/me', requireDb, authenticate, async (req, res) => {
       if (typeof username !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(username)) {
         return res.status(400).json({ error: 'Username must be 3-20 letters, numbers or underscores' });
       }
+      const badName = accountRules.nameProblem(username, await partnerNames());
+      if (badName) return res.status(400).json({ error: badName });
       const existing = await db.getPlayerByUsername(username);
       if (existing && existing.id !== player.id) return res.status(409).json({ error: 'Username already taken' });
       updates.username = username;
@@ -1507,7 +1580,7 @@ app.patch('/api/player/me', requireDb, authenticate, async (req, res) => {
 
     let passwordChanged = false;
     if (newPassword) {
-      const pwProblem = recovery.passwordProblem(newPassword);
+      const pwProblem = recovery.passwordProblem(newPassword) || (await breachedProblem(newPassword));
       if (pwProblem) return res.status(400).json({ error: pwProblem });
       if (player.supabase_user_id) {
         const { error: pwErr } = await supabaseAdmin.auth.admin.updateUserById(player.supabase_user_id, { password: newPassword });
@@ -1731,6 +1804,25 @@ app.get('/api/player/sessions', requireDb, authenticate, async (req, res) => {
   } catch (e) {
     console.error('[sessions list]', e);
     res.status(500).json({ error: 'Could not load sessions' });
+  }
+});
+
+// Signs out every other device: their refresh tokens are revoked at Supabase, so
+// they can't stay signed in past their current token (an hour at most), and their
+// session rows are marked revoked.
+app.post('/api/player/sessions/sign-out-others', requireDb, authenticate, async (req, res) => {
+  try {
+    const token = (req.headers.authorization || '').slice(7);
+    const { error } = await supabaseAdmin.auth.admin.signOut(token, 'others');
+    if (error) throw error;
+    // Same rule as the Settings list: the most recently active session is this device.
+    const keep = typeof req.body?.keepSessionId === 'string' ? req.body.keepSessionId : (await db.listSessions(req.tokenPlayer.id))[0]?.id || null;
+    await db.revokeOtherSessions(req.tokenPlayer.id, keep);
+    atrack('signed_out_others', { req, userId: req.tokenPlayer.id });
+    res.json({ success: true });
+  } catch (e) {
+    console.error('[sign out others]', e.message);
+    res.status(500).json({ error: 'Could not sign out other devices. Please try again.' });
   }
 });
 
@@ -2141,7 +2233,7 @@ app.post('/api/friends/block', requireDb, authenticate, async (req, res) => {
 });
 
 // Jump into a friend's open lobby without waiting for an invite.
-app.post('/api/friends/:friendId/join', requireDb, authenticate, async (req, res) => {
+app.post('/api/friends/:friendId/join', maintenanceGate, requireDb, authenticate, async (req, res) => {
   try {
     const playerId = req.tokenPlayer.id;
     const friendship = await db.getFriendshipBetween(playerId, req.params.friendId);
@@ -2341,7 +2433,7 @@ app.get('/api/discover/me', requireDb, authenticate, (req, res) => {
 // in one, otherwise a new Private War room; same invite rules as the lobby.
 // (For a public mode the panel first joins that mode's lobby through
 // /api/match/create, which charges the entry fee, then invites into it.)
-app.post('/api/discover/invite', requireDb, authenticate, async (req, res) => {
+app.post('/api/discover/invite', maintenanceGate, requireDb, authenticate, async (req, res) => {
   if (discoverOff(res)) return;
   try {
     const { targetId } = req.body || {};
@@ -2370,7 +2462,7 @@ app.post('/api/discover/invite', requireDb, authenticate, async (req, res) => {
 
 // Join an open public lobby from Discover (closed once the game starts; the
 // lobby's own rules - capacity, entry coins, rank split - still apply).
-app.post('/api/discover/join', requireDb, authenticate, async (req, res) => {
+app.post('/api/discover/join', maintenanceGate, requireDb, authenticate, async (req, res) => {
   if (discoverOff(res)) return;
   try {
     const { lobbyId } = req.body || {};
@@ -2834,7 +2926,7 @@ app.get('/api/battlepass/status', requireDb, authenticate, async (req, res) => {
   }
 });
 
-app.post('/api/battlepass/challenge/claim', requireDb, authenticate, async (req, res) => {
+app.post('/api/battlepass/challenge/claim', rewardsGate, requireDb, authenticate, async (req, res) => {
   try {
     const { challengeId } = req.body || {};
     const all = [...battlepass.DAILY_CHALLENGES, ...battlepass.WEEKLY_CHALLENGES];
@@ -3082,7 +3174,7 @@ app.post('/api/competitions/:id/click', clickLimiter, requireDb, requireCompetit
 // Native competitions: one atomic call charges the fee once and creates the
 // trading account (comp_enter) - calling it again is a no-op, never a
 // second charge.
-app.post('/api/competitions/:id/enter', requireDb, requireCompetitionId, authenticate, async (req, res) => {
+app.post('/api/competitions/:id/enter', maintenanceGate, requireDb, requireCompetitionId, authenticate, async (req, res) => {
   try {
     const result = await compEngine.enter(req.params.id, req.tokenPlayer.id);
     if (!result.alreadyEntered) {
@@ -3505,7 +3597,7 @@ app.get('/api/earn', requireDb, authenticate, async (req, res) => {
     res.status(500).json({ error: 'Could not load rewards right now' });
   }
 });
-app.post('/api/earn/claim', requireDb, authenticate, async (req, res) => {
+app.post('/api/earn/claim', rewardsGate, requireDb, authenticate, async (req, res) => {
   const { kind, id } = req.body || {};
   if (!['streak', 'starter', 'achievement', 'welcome_back'].includes(kind)) return res.status(400).json({ error: 'Unknown reward' });
   try {
@@ -3791,7 +3883,7 @@ app.post('/api/match/:id/fallback', requireDb, authenticate, async (req, res) =>
 // Rematch: a fresh Private War room hosted by the player, with invites sent
 // to everyone from the finished match who is still online (the normal lobby
 // invite rules apply: blocks, privacy settings, rate limits, expiry).
-app.post('/api/match/rematch', requireDb, authenticate, async (req, res) => {
+app.post('/api/match/rematch', maintenanceGate, requireDb, authenticate, async (req, res) => {
   try {
     const { matchId } = req.body || {};
     const market = gameEngine.getMatchMarket(matchId);
@@ -3839,6 +3931,51 @@ app.get('/api/wallet', requireDb, authenticate, async (req, res) => {
   } catch (e) {
     console.error('[wallet]', e);
     res.status(500).json({ error: 'Could not load wallet' });
+  }
+});
+
+// "Download my data" (security pass B6.1): everything we hold about the signed-in
+// player, as one JSON file. Their own data only; never anyone else's details.
+// Limited to a few downloads an hour, since it reads a lot.
+const exportLimiter = new Map();
+app.get('/api/player/me/export', requireDb, authenticate, async (req, res) => {
+  const id = req.tokenPlayer.id;
+  const recent = (exportLimiter.get(id) || []).filter((t) => t > Date.now() - 60 * 60 * 1000);
+  if (recent.length >= 3) return res.status(429).json({ error: 'You can download your data 3 times an hour. Please try again later.' });
+  exportLimiter.set(id, [...recent, Date.now()]);
+  try {
+    const player = await db.getPlayerById(id);
+    const safe = (p) => p.catch(() => []);
+    const [coins, matches, sessions, logins, notifications, friends, blocks] = await Promise.all([
+      safe(db.getCoinTransactions(id, 5000)),
+      safe(db.getPlayerMatchHistory(id, 1000)),
+      safe(db.listSessions(id)),
+      safe(db.getLoginHistory(id, 500)),
+      safe(db.listNotifications(id, 500)),
+      safe(db.listFriends(id)),
+      safe(db.listBlockedPlayers(id)),
+    ]);
+    const { trades } = await supabaseAdmin.from('trades').select('match_id, symbol, direction, lots, entry_price, exit_price, pnl, opened_at, closed_at').eq('player_id', id).limit(20000).then((r) => ({ trades: r.data || [] }), () => ({ trades: [] }));
+    const out = {
+      exportedAt: new Date().toISOString(),
+      note: 'Everything Spike & Crush holds about your account. Your password is not included: we never store it in readable form.',
+      account: sanitizePlayer(player),
+      coinTransactions: coins,
+      matches,
+      trades,
+      friends: (friends || []).map((f) => ({ username: f.username })),
+      blockedPlayers: (blocks || []).map((b) => ({ username: b.players && b.players.username, since: b.created_at })),
+      notifications,
+      sessions: (sessions || []).map((x) => ({ device: x.user_agent, ip: x.ip, createdAt: x.created_at, lastSeenAt: x.last_seen_at, revoked: x.revoked })),
+      loginHistory: logins,
+    };
+    delete out.account.totp_secret;
+    res.setHeader('Content-Disposition', `attachment; filename="spikeandcrush-data-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(out);
+  } catch (e) {
+    console.error('[data export]', e.message);
+    res.status(500).json({ error: 'Could not prepare your data. Please try again.' });
   }
 });
 
@@ -3913,8 +4050,10 @@ async function footerSocials() {
 
 app.get('/api/config/public', async (req, res) => {
   const socials = await footerSocials();
+  const f = flags.get();
   res.json({
     socials,
+    flags: { maintenance: f.maintenance, maintenanceMessage: f.maintenance ? featureFlags.MESSAGES.maintenance(f) : '', signups: f.signups, coinRewards: f.coinRewards },
     supabaseUrl: process.env.SUPABASE_URL || null,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
     devCoinGrantsEnabled: process.env.NODE_ENV !== 'production' && allowedOrigins.length === 0,
@@ -4235,6 +4374,26 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---- socket.io --------------------------------------------------------------
 
+// Live connections per network address and per account (security pass B4.1), so
+// one script can't hold thousands of sockets open. Normal players use 1 to 3.
+const SOCKETS_PER_IP = Math.max(5, Number(process.env.SOCKETS_PER_IP) || 50);
+const SOCKETS_PER_PLAYER = Math.max(2, Number(process.env.SOCKETS_PER_PLAYER) || 12);
+const socketsByIp = new Map();
+const socketsByPlayer = new Map();
+const bump = (map, key, by) => {
+  const n = (map.get(key) || 0) + by;
+  if (n > 0) map.set(key, n);
+  else map.delete(key);
+};
+io.use((socket, next) => {
+  const ip = visitorIp(socket.request);
+  // Checked here, counted only once the connection is fully accepted (below), so a
+  // refused handshake can never leave a count behind.
+  if ((socketsByIp.get(ip) || 0) >= SOCKETS_PER_IP) return next(new Error('too many connections'));
+  socket.data.connIp = ip;
+  next();
+});
+
 io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
@@ -4255,6 +4414,7 @@ io.use(async (socket, next) => {
     // expects (`.id`, `.username`) - the extra userId/playerId/username
     // properties below are additive, for anything that wants Supabase's own
     // user id specifically.
+    if ((socketsByPlayer.get(player.id) || 0) >= SOCKETS_PER_PLAYER) return next(new Error('too many connections'));
     socket.data.player = player;
     socket.userId = user.id;
     socket.playerId = player.id;
@@ -4288,6 +4448,16 @@ function socketRateLimiter(socket) {
 }
 
 io.on('connection', (socket) => {
+  {
+    const ip = socket.data.connIp;
+    const pid = socket.data.player && socket.data.player.id;
+    if (ip) bump(socketsByIp, ip, 1);
+    if (pid) bump(socketsByPlayer, pid, 1);
+    socket.once('disconnect', () => {
+      if (ip) bump(socketsByIp, ip, -1);
+      if (pid) bump(socketsByPlayer, pid, -1);
+    });
+  }
   socket.use(socketRateLimiter(socket));
   const notifyPid = socket.data.player?.id;
 
@@ -4529,6 +4699,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('lobby:invite_accept', async ({ inviteId } = {}, ack) => {
+    if (flags.get().maintenance) return ack?.({ success: false, error: featureFlags.MESSAGES.maintenance(flags.get()) });
     try {
       const invite = pendingInvites.get(inviteId);
       if (!invite) return ack?.({ success: false, error: 'This invite has expired' });

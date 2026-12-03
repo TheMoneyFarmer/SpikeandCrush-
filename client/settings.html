@@ -352,6 +352,13 @@
 
         <h3 style="margin-top:24px;">Active Sessions</h3>
         <div id="sessionsList"></div>
+        <button class="btn" id="signOutOthersBtn" style="margin-top:10px;">Sign out all other devices</button>
+        <div class="text-secondary" id="signOutOthersNote" role="status" style="font-size:12px;margin-top:6px;">Use this if you see a device you don't recognise. We also email you when your account signs in on a new device.</div>
+
+        <h3 style="margin-top:24px;">Your data</h3>
+        <p class="text-secondary" style="font-size:13px;">Download everything we hold about your account: profile, coins, matches, trades, friends and sign-in history, as one file.</p>
+        <button class="btn" id="exportDataBtn">Download my data</button>
+        <span class="text-secondary" id="exportDataNote" role="status" style="font-size:12px;margin-left:8px;"></span>
 
         <div class="danger-zone">
           <h3 style="color:var(--sell);margin-top:0;">Delete Account</h3>
@@ -874,6 +881,45 @@
         list.innerHTML = `<div class="text-secondary">${TW.escapeHtml(err.message)}</div>`;
       }
     }
+
+    document.getElementById('exportDataBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('exportDataBtn');
+      const note = document.getElementById('exportDataNote');
+      btn.disabled = true;
+      note.textContent = 'Preparing…';
+      try {
+        const res = await fetch('/api/player/me/export', { headers: { Authorization: `Bearer ${TW.getToken()}` } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not prepare your data');
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `spikeandcrush-data-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        note.textContent = 'Downloaded.';
+      } catch (err) {
+        note.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('signOutOthersBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('signOutOthersBtn');
+      const note = document.getElementById('signOutOthersNote');
+      btn.disabled = true;
+      try {
+        await TW.api('/api/player/sessions/sign-out-others', { method: 'POST', body: { keepSessionId: TW.getSessionId ? TW.getSessionId() : null } });
+        note.textContent = 'Done. Every other device is signed out within the hour. If you think someone knows your password, change it now.';
+        loadSessions();
+      } catch (err) {
+        note.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     document.getElementById('deleteAccountBtn').addEventListener('click', async () => {
       if (!confirm('This permanently deletes your account. Are you absolutely sure?')) return;

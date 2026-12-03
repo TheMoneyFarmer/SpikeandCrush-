@@ -13,6 +13,7 @@ window.Admin = window.Admin || {};
       { key: 'reports', label: 'Reports', href: '/players.html?tab=reports' },
       { key: 'team', label: 'Team and roles', href: '/system.html?tab=adminusers' },
       { key: 'team-log', label: 'Team activity log', href: '/system.html?tab=activitylog' },
+      { key: 'integrity', label: 'Integrity', href: '/integrity.html' },
     ]},
     { group: 'Matches', icon: 'swords', items: [
       { key: 'matches-live', label: 'Live Matches', href: '/matches.html?tab=live' },
