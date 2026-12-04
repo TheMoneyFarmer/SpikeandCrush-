@@ -53,25 +53,24 @@
       </div>
       <div style="display:flex;gap:8px"><button class="btn small ghost" id="glossHome" type="button">Glossary</button><button class="icon-btn" id="muteHome" type="button" aria-label="Music on"></button></div>
     </div>
-    <div class="acct">
-      <div><small>Practice balance</small><b class="mono" id="hBal">$10,000</b></div>
-      <div><small>Score</small><b class="mono" id="hScore">0</b></div>
-      <div><small>Weekly rank</small><b class="mono" id="hRank">-</b></div>
-    </div>
-    <div class="rankbar"><div class="rk-title" id="hTitle"></div><div class="rk-streak">Daily streak <b id="hStreak">0 days</b></div></div>
-    <div class="home-grid">
-      <div>
-        <div class="section-h"><h2>Your path</h2><span class="dim" style="font-size:12px">Beginner to advanced</span></div>
-        <div class="path" id="path"></div>
-      </div>
-      <div class="board">
-        <div class="section-h" style="margin:0"><h2>This week</h2><span class="dim" style="font-size:12px">Resets every Monday</span></div>
+    <!-- Command center: the level to play next leads; rank, streak, balance and
+         the weekly board sit beside it; the reward track runs along the bottom. -->
+    <div class="cc">
+      <article class="cc-lvl" id="ccLvl" aria-live="polite"></article>
+      <div class="cc-tile cc-rank" id="ccRank"></div>
+      <div class="cc-tile cc-str" id="ccStreak"></div>
+      <div class="cc-tile cc-bal"><small>Practice balance</small><b class="mono cc-big" id="hBal">$10,000</b><button class="cc-link" id="resetAcct" type="button">Reset to $10,000</button></div>
+      <div class="cc-tile cc-board">
+        <div class="cc-head"><small>This week</small><span class="dim">You: <b class="mono" id="hRank">-</b> · resets Monday</span></div>
         <div class="rows" id="board"></div>
-        <p class="fine">Ranked by Chart School score: reading, planning and decisions. Stars pay coins the first time you reach them; beating a boss pays 50.</p>
-        <button class="btn small ghost" id="resetAcct" type="button">Reset practice balance to $10,000</button>
-        <p class="fine">The practice balance is play money for learning. It is never paid out.</p>
+        <p class="fine">Ranked by Chart School score: reading, planning and decisions.</p>
+      </div>
+      <div class="cc-tile cc-track">
+        <div class="cc-head"><small>Your path</small><span class="dim">Stars pay 5, 10 and 20 coins the first time · beating a boss pays 50</span></div>
+        <div class="cc-scroll" id="path"></div>
       </div>
     </div>
+    <p class="fine">The practice balance is play money for learning. It is never paid out.</p>
   </section>
 
   <!-- LEVEL INTRO -->

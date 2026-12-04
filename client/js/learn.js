@@ -557,23 +557,77 @@
   function screen(id) { ['scrHome', 'scrIntro', 'scrPlay'].forEach((s) => { $(s).hidden = s !== id; }); document.body.classList.toggle('cs-playing', id === 'scrPlay'); window.scrollTo(0, 0); }
   async function home() {
     screen('scrHome'); Snd.mode('calm'); $('viz').hidden = true;
-    try { Object.assign(HOME, await call('/api/school')); } catch (e) { $('path').innerHTML = `<p class="fine">${esc(e.message || 'Chart School could not load.')} <a href="/learn">Try again</a></p>`; return; }
-    const nr = nextRank(HOME.totalScore);
-    $('hBal').textContent = money(HOME.balance); $('hScore').textContent = Number(HOME.totalScore).toLocaleString('en-US');
+    try { Object.assign(HOME, await call('/api/school')); } catch (e) { $('ccLvl').innerHTML = `<p class="fine">${esc(e.message || 'Chart School could not load.')} <a href="/learn">Try again</a></p>`; return; }
+    $('hBal').textContent = money(HOME.balance);
     $('hRank').textContent = HOME.board.me ? `#${HOME.board.me.rank}` : '-';
-    $('hTitle').innerHTML = `<b>${esc(rankOf(HOME.totalScore))}</b>${nr ? `<span>${(nr[0] - HOME.totalScore).toLocaleString('en-US')} points to ${esc(nr[1])}</span>` : '<span>Top rank</span>'}`;
-    $('hStreak').textContent = `${HOME.streak} day${HOME.streak === 1 ? '' : 's'}`;
-    const byId = new Map(HOME.levels.map((l) => [l.id, l]));
-    $('path').innerHTML = TIERS.map(([tier, ids], ti) => `<div class="tier"><div class="tier-h"><span class="tag${ti >= 3 ? ' gold' : ''}">${esc(tier)}</span></div>${ids.map((id) => {
-      const l = LV[id]; const m = byId.get(id); if (!m) return '';
-      const open = !m.locked; const st = m.stars || 0;
-      const kinds = [...new Set(m.kinds)].map((k) => KIND_NAME[k]).join(' · ');
-      return `<button class="lvl${l.boss ? ' boss' : ''}${ti >= 3 ? ' adv' : ''}" type="button" data-lvl="${id}" ${open ? '' : 'disabled'}><span class="num">${l.boss ? 'B' : id}</span><span><h3>${esc(l.title)}</h3><p>${esc(l.sub)}</p><p class="kinds">${esc(kinds)}</p>${m.locked ? `<span class="need">To unlock: ${needText(m.locked)}</span><span class="goalbar" aria-hidden="true"><i style="width:${Math.round((m.locked.have / m.locked.of) * 100)}%"></i></span>` : ''}</span>
-        <span>${open ? `<span class="stars" aria-label="${st} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < st ? 'on' : ''}">${starSvg(18)}</span>`).join('')}</span>` : '<span class="tag">Locked</span>'}</span></button>`;
-    }).join('')}</div>`).join('');
-    $('path').querySelectorAll('[data-lvl]').forEach((b) => { b.onclick = () => intro(Number(b.dataset.lvl)); });
-    paintBoard();
+    HOME.byId = new Map(HOME.levels.map((l) => [l.id, l]));
+    HOME.sel = nextLevel();
+    paintRank(); paintStreak(); paintTrack(); paintLevel(HOME.sel); paintBoard();
   }
+
+  // ---------- home: command center ----------
+  // Coins for a level's stars and boss win (same amounts as server/school/service.js).
+  const STAR_COINS = { 1: 5, 2: 10, 3: 20 }; const BOSS_COINS = 50;
+  const TIER_COL = ['var(--spike)', 'var(--blue)', '#a26bfa', '#ff8a3d', 'var(--gold)'];
+  const ICO = {
+    lock: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',
+    flame: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2s5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z"/></svg>',
+  };
+  const tierIx = (id) => TIERS.findIndex(([, ids]) => ids.includes(id));
+  const starRow = (n, size) => `<span class="stars" aria-label="${n} of 3 stars">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">${starSvg(size)}</span>`).join('')}</span>`;
+  const coinsLeft = (id, m) => { const st = m.stars || 0; let c = [1, 2, 3].filter((k) => k > st).reduce((a, k) => a + STAR_COINS[k], 0); if (LV[id].boss && st < NEED) c += BOSS_COINS; return c; };
+  // the level to put in front of the player: first open level not yet at 3 stars
+  function nextLevel() {
+    const open = ORDER.filter((id) => { const m = HOME.byId.get(id); return m && !m.locked; });
+    return open.find((id) => (HOME.byId.get(id).stars || 0) < 3) || open[open.length - 1] || ORDER[0];
+  }
+  function paintRank() {
+    const s = Number(HOME.totalScore) || 0; const cur = RANKS.filter(([n]) => s >= n).pop(); const nr = nextRank(s);
+    const pct = nr ? (s - cur[0]) / (nr[0] - cur[0]) : 1; const R = 38; const C = 2 * Math.PI * R;
+    $('ccRank').innerHTML = `<svg class="cc-ring" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="${R}" fill="none" stroke="var(--hair2)" stroke-width="9"/><circle cx="46" cy="46" r="${R}" fill="none" stroke="var(--blue)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 46 46)"/><text x="46" y="51" text-anchor="middle" fill="var(--on)" font-family="JetBrains Mono, monospace" font-weight="700" font-size="16">${Math.round(pct * 100)}%</text></svg>
+      <div class="cc-rk"><small>Rank</small><b>${esc(cur[1])}</b><span class="dim">${nr ? `${(nr[0] - s).toLocaleString('en-US')} points to ${esc(nr[1])}` : 'Top rank'}</span><span class="dim">Score <b class="mono">${s.toLocaleString('en-US')}</b></span></div>`;
+  }
+  function paintStreak() {
+    const n = Number(HOME.streak) || 0;
+    $('ccStreak').innerHTML = `<small><span class="cc-flame">${ICO.flame}</span> Daily streak</small><b class="mono cc-big">${n} day${n === 1 ? '' : 's'}</b><span class="cc-pips" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i class="${i < Math.min(n, 7) ? 'on' : ''}"></i>`).join('')}</span><span class="dim">Finish a level today to ${n ? 'keep it going' : 'start one'}</span>`;
+  }
+  function paintTrack() {
+    const ids = ORDER.filter((id) => HOME.byId.has(id));
+    const reach = ids.reduce((a, id, i) => (HOME.byId.get(id).locked ? a : i), 0);
+    const chapters = TIERS.map(([t, tids], ti) => { const n = tids.filter((id) => HOME.byId.has(id)).length; return n ? `<div style="color:${TIER_COL[ti]};grid-column:span ${n}">${esc(t)}</div>` : ''; }).join('');
+    const cols = ids.map((id, i) => {
+      const m = HOME.byId.get(id); const st = m.stars || 0; const ti = tierIx(id); const boss = LV[id].boss; const left = coinsLeft(id, m);
+      const style = m.locked ? '' : boss ? 'background:linear-gradient(160deg,#ffd987,#b97d0b);color:#3a2600' : `background:${TIER_COL[ti]};color:#06101e`;
+      return `<div class="cc-col"><span class="cc-rw${left ? '' : ' got'}">${left ? `+${left}` : '✓ earned'}</span><span class="cc-ln${i <= reach ? ' on' : ''}"></span><button class="cc-nd${m.locked ? ' locked' : ''}${boss ? ' boss' : ''}" type="button" data-sel="${id}" aria-pressed="${id === HOME.sel}" style="${style}" aria-label="${esc(LV[id].title)}${m.locked ? ', locked' : `, ${st} of 3 stars`}">${boss ? ICO.crown : m.locked ? ICO.lock : id}</button><span class="cc-nm">${esc(LV[id].title)}${!m.locked && st ? `<br>${starRow(st, 11)}` : ''}</span></div>`;
+    }).join('');
+    $('path').innerHTML = `<div class="cc-ch" style="grid-template-columns:repeat(${ids.length}, var(--cc-w))">${chapters}</div><div class="cc-rail" style="grid-template-columns:repeat(${ids.length}, var(--cc-w))">${cols}</div>`;
+    const cur = $('path').querySelector('[aria-pressed="true"]');
+    if (cur) $('path').scrollLeft = Math.max(0, cur.parentElement.offsetLeft - $('path').clientWidth / 2 + 40);
+  }
+  function paintLevel(id) {
+    const info = LV[id]; const m = HOME.byId.get(id); if (!info || !m) return;
+    const st = m.stars || 0; const left = coinsLeft(id, m);
+    const kinds = [...new Set(m.kinds)].map((k) => KIND_NAME[k]);
+    $('ccLvl').innerHTML = `<div class="cc-eye"><span class="eyebrow">${esc(TIERS[tierIx(id)][0])} · ${info.boss ? 'boss level' : `level ${id}`}</span>${m.locked ? '<span class="tag">Locked</span>' : starRow(st, 16)}</div>
+      <h2>${esc(info.title)}</h2><p class="cc-sub">${esc(info.sub)}</p>
+      <div class="cc-split"><div class="cc-schem">${SCHEM[info.schem] || SCHEM.trend}</div><ol class="cc-learn">${(info.learn || []).map(([b], i) => `<li><span class="n">${i + 1}</span><span>${linkify(b)}</span></li>`).join('')}</ol></div>
+      <div class="cc-chips">${kinds.map((k) => `<span class="chip">${esc(k)}</span>`).join('')}<span class="chip cc-gold">${left ? `+${left} coins to earn` : 'All coins earned'}</span></div>
+      ${m.locked ? `<div class="cc-lock">${ICO.lock}<span>To unlock: ${needText(m.locked)}</span><span class="cc-goal" aria-hidden="true"><i style="width:${Math.round((m.locked.have / m.locked.of) * 100)}%"></i></span></div>`
+        : `<button class="btn cc-go" type="button" id="ccGo">${ICO.play} ${st ? 'Play again' : 'Start level'} · ${m.n} rounds</button>`}`;
+    if ($('ccGo')) $('ccGo').onclick = () => intro(id);
+  }
+  // pick a level on the track: show it in the big panel; tapping it again opens it
+  $('path').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sel]'); if (!b) return;
+    const id = Number(b.dataset.sel); const m = HOME.byId && HOME.byId.get(id); if (!m) return;
+    if (id === HOME.sel && !m.locked) { intro(id); return; }
+    HOME.sel = id; paintLevel(id);
+    $('path').querySelectorAll('[data-sel]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.sel) === id)));
+    const r = $('ccLvl').getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight * 0.6) $('ccLvl').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  });
   function paintBoard() {
     const b = HOME.board || { top: [] }; const cols = ['#e0581c', '#a26bfa', '#2d7ff9', '#1fae7a', '#d43f8d', '#c99a1d', '#3aa0c8', '#7a6cf0'];
     const rows = b.top.map((p) => `<div class="row${p.me ? ' me' : ''}${p.rank === 1 ? ' top1' : ''}"><span class="rk">${p.rank}</span><span class="av" style="background:${cols[p.rank % cols.length]}">${esc(String(p.name || '?')[0].toUpperCase())}</span><span class="nm">${esc(p.name || 'Player')}${p.me ? '<small>You</small>' : ''}</span><span class="sc">${Number(p.score).toLocaleString('en-US')}</span></div>`);
