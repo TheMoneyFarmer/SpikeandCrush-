@@ -203,7 +203,7 @@ window.TW = window.TW || {};
       }
       gis.agreed = agreed;
       const width = Math.round(Math.max(220, Math.min(400, slot.clientWidth || (fallback && fallback.clientWidth) || 320)));
-      window.google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width });
+      window.google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width, locale: 'en' });
       slot.hidden = false;
       if (fallback) fallback.hidden = true;
       return true;
