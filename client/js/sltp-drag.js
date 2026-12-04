@@ -12,6 +12,10 @@ window.TW = window.TW || {};
 // BUY, then Sell pressed). Chart side: TW.Chart.setDraftLevels (js/chart.js).
 TW.SltpDrag = function create({ slInput, tpInput, getSymbol, getLots, getSpread = () => 0, onLevels = () => {} }) {
   let on = false;
+  // After a trade the draft lines are put away, so the only SL/TP lines left on
+  // the chart are the open trade's own (the ones that actually close it).
+  // Tapping Drag again brings fresh lines for the next trade.
+  let parked = false;
   const decimals = (symbol) => {
     const pip = TW.Chart.pipSize(symbol);
     return pip >= 1 ? 0 : Math.max(2, Math.ceil(-Math.log10(pip)) + 1);
@@ -27,7 +31,7 @@ TW.SltpDrag = function create({ slInput, tpInput, getSymbol, getLots, getSpread 
 
   // Lines for the current instrument (waits for a price if there is none yet).
   function place() {
-    if (!on) return false;
+    if (!on || parked) return false;
     const levels = TW.Chart.defaultDraft(getSymbol(), getLots(), getSpread(getSymbol()));
     if (!levels) return false;
     TW.Chart.setDraftLevels(levels);
@@ -58,6 +62,7 @@ TW.SltpDrag = function create({ slInput, tpInput, getSymbol, getLots, getSpread 
     isOn: () => on,
     enable() {
       on = true;
+      parked = false;
       if (!place()) setTimeout(place, 1200);
       if (TW.toast) TW.toast(window.matchMedia('(pointer: coarse)').matches ? 'Long-press the TP or SL line on the chart, then drag it' : 'Drag the TP and SL lines on the chart', 'info');
     },
@@ -67,17 +72,24 @@ TW.SltpDrag = function create({ slInput, tpInput, getSymbol, getLots, getSpread 
     },
     // New instrument, or after a trade: fresh lines around the new price.
     reset() {
-      if (on) place();
+      if (on && !parked) place();
     },
+    // After a trade: remove the draft lines (they belong to no trade).
+    park() {
+      if (!on) return;
+      parked = true;
+      TW.Chart.setDraftLevels(null);
+    },
+    isParked: () => parked,
     // Called on price updates: places the lines once a first price arrives.
     tick() {
-      if (on && !TW.Chart.getDraftLevels()) place();
+      if (on && !parked && !TW.Chart.getDraftLevels()) place();
     },
     // { stopLoss, takeProfit, mirrored } for this direction, or null.
     levelsFor(direction) {
       const d = TW.Chart.getDraftLevels();
       const cur = TW.Chart.currentPrice(getSymbol());
-      if (!on || !d || cur === null || d.symbol !== getSymbol()) return null;
+      if (!on || parked || !d || cur === null || d.symbol !== getSymbol()) return null;
       const fitsBuy = d.takeProfit > cur && d.stopLoss < cur;
       const wanted = direction === 'BUY' ? fitsBuy : !fitsBuy;
       if (wanted) return { stopLoss: fmt(d.symbol, d.stopLoss), takeProfit: fmt(d.symbol, d.takeProfit), mirrored: false };

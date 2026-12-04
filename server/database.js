@@ -2024,6 +2024,15 @@ async function compClosePosition(positionId, exitPrice, reason, pnl) {
   return data === true;
 }
 
+// Closes part of an open competition position (see comp_close_partial).
+// Returns the closed part's new row id, or null if it could not be split.
+async function compClosePartial(positionId, closeLots, exitPrice, pnl) {
+  assertConfigured();
+  const { data, error } = await supabase.rpc('comp_close_partial', { p_position: positionId, p_close_lots: closeLots, p_exit: exitPrice, p_pnl: pnl });
+  if (error) throw error;
+  return data || null;
+}
+
 async function compPayPrize(accountId) {
   assertConfigured();
   const { data, error } = await supabase.rpc('comp_pay_prize', { p_account: accountId });
@@ -2852,6 +2861,7 @@ module.exports = {
   pruneEndedCompSnapshots,
   updateCompPosition,
   compClosePosition,
+  compClosePartial,
   compPayPrize,
   compRefundEntry,
   insertCompEquitySnapshot,

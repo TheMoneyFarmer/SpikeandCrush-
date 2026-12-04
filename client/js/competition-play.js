@@ -161,6 +161,9 @@
             </span>
           </button>
           <div class="pnl" data-pnl></div>
+          <button class="btn pos-modify" data-modify-main aria-label="Modify ${p.side} ${TW.escapeHtml(p.symbol)}" title="Modify: stop loss, take profit, part close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
           <button class="btn pos-close" data-close aria-label="Close ${p.side} ${p.lots} ${TW.escapeHtml(p.symbol)}" title="Close position">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
           </button>
@@ -294,6 +297,7 @@
       if ((lastPushedTime[sym] || -Infinity) >= compTime) continue;
       lastPushedTime[sym] = compTime;
       TW.Chart.pushTick(sym, compTime - chartOrigin, q.mid);
+      TW.Chart.setQuote(sym, q.bid, q.ask);
     }
   }
 
@@ -366,8 +370,8 @@
       });
       TW.Sound.play('tradeOpen');
       if (sltpMode === 'drag') {
-        if (lastMirrored) TW.toast(`Levels flipped for a ${side}`, 'info');
-        dragLevels.reset();
+        dragLevels.park();
+        TW.toast(`${lastMirrored ? `Levels flipped for a ${side}. ` : ''}SL/TP are on your trade - drag its lines to change them. Tap Drag for the next trade.`, 'info');
       } else {
         $('preSlInput').value = '';
         $('preTpInput').value = '';
@@ -398,6 +402,35 @@
       TW.toast(e.message, 'danger');
     }
     await loadView();
+  }
+
+  // The Modify window (js/modify-position.js): SL/TP by price, breakeven,
+  // close part of the position, close it all.
+  function openModify(positionId) {
+    const find = () => (view.positions || []).find((p) => String(p.id) === String(positionId));
+    const first = find();
+    if (!first) return;
+    const asResult = async (fn) => {
+      try {
+        const r = await fn();
+        await loadView();
+        return { success: true, ...r };
+      } catch (e) {
+        return { success: false, error: e.message };
+      }
+    };
+    TW.ModifyPosition.open({
+      position: () => {
+        const p = find();
+        return p ? { id: p.id, symbol: p.symbol, direction: p.side, lots: p.lots, entryPrice: p.entryPrice, stopLoss: p.stopLoss, takeProfit: p.takeProfit } : null;
+      },
+      quote: () => (view.quotes && view.quotes[first.symbol]) || null,
+      sizeLabel: (lots) => (TW.Units ? TW.Units.size(first.symbol, lots) : `${lots} lots`),
+      partialSize: (lots, share) => (TW.Units && TW.Units.whole(first.symbol) ? Math.round((lots * share) / 100) : Math.round(lots * share) / 100),
+      modify: (stopLoss, takeProfit) => asResult(() => TW.api(`/api/competitions/${compId}/trade/modify`, { method: 'POST', body: { positionId, stopLoss, takeProfit } })),
+      closePartial: (percentage) => asResult(() => TW.api(`/api/competitions/${compId}/trade/close_partial`, { method: 'POST', body: { positionId, percentage } })),
+      closeAll: () => asResult(() => TW.api(`/api/competitions/${compId}/trade/close`, { method: 'POST', body: { positionId } })),
+    });
   }
 
   function playExitSound(reason) {
@@ -499,7 +532,9 @@
         if (open) setTimeout(() => row.querySelector('[data-sl]')?.focus(), 0);
         return;
       }
-      if (e.target.closest('[data-close]')) {
+      if (e.target.closest('[data-modify-main]')) {
+        openModify(row.dataset.id);
+      } else if (e.target.closest('[data-close]')) {
         e.target.closest('[data-close]').disabled = true;
         closePosition(row.dataset.id);
       } else if (e.target.closest('[data-save-sltp]')) {

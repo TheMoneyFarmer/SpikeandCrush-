@@ -573,6 +573,32 @@ function createCompEngine({ io, notifyPlayer }) {
     return { positionId: pos.id, exitPrice: exit, pnl };
   }
 
+  // Close part of an open position at the current price (MT5's partial close
+  // by volume). Whole shares and contracts stay whole; both parts must stay at
+  // or above the market's minimum size.
+  async function closePartial(compId, playerId, positionId, percentage) {
+    const { comp } = await requireTradeable(compId, playerId);
+    const pos = await db.getCompPosition(positionId);
+    if (!pos || pos.player_id !== playerId || pos.competition_id !== comp.id || pos.status !== 'open') {
+      throw Object.assign(new Error('Position not found'), { status: 404 });
+    }
+    const pct = Number(percentage);
+    if (!Number.isFinite(pct) || pct <= 0 || pct >= 100) throw Object.assign(new Error('Choose a share between 1% and 99% (use Close for all of it)'), { status: 400 });
+    const lots = Number(pos.lots);
+    const rules = instruments.sizeRules(pos.symbol);
+    const closeLots = rules.step >= 1 ? Math.round(lots * (pct / 100)) : Math.round(lots * pct) / 100;
+    const rest = Math.round((lots - closeLots) * 100) / 100;
+    if (closeLots < rules.min || rest < rules.min) {
+      throw Object.assign(new Error(`Both parts must be at least ${rules.min} ${instruments.unitWord(pos.symbol, rules.min)}`), { status: 400 });
+    }
+    const quote = marketData(comp).getPriceAt(pos.symbol, marketData(comp).dataTimeFor(comp));
+    const exit = pos.side === 'BUY' ? quote.bid : quote.ask;
+    const pnl = round2(instruments.calculatePnL(pos.side, closeLots, Number(pos.entry_price), exit, pos.symbol));
+    const closedId = await db.compClosePartial(pos.id, closeLots, exit, pnl);
+    if (!closedId) throw Object.assign(new Error('Position already closed'), { status: 409 });
+    return { positionId: pos.id, closedLots: closeLots, remainingLots: rest, exitPrice: exit, pnl };
+  }
+
   async function modifyTrade(compId, playerId, positionId, { stopLoss, takeProfit }) {
     const { comp } = await requireTradeable(compId, playerId);
     const pos = await db.getCompPosition(positionId);
@@ -1195,6 +1221,7 @@ function createCompEngine({ io, notifyPlayer }) {
     openTrade,
     closeTrade,
     modifyTrade,
+    closePartial,
     getChartData,
     settle,
     voidCompetition,

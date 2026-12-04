@@ -332,9 +332,12 @@ window.TW = window.TW || {};
     row.className = 'position-row';
     // One slim line per position; tapping it opens SL/TP and Modify, so a
     // long list of trades still fits (css/arena.css).
+    // Always read the live copy: SL/TP change from the chart, the Modify window
+    // or a card, and a stale copy here used to send old levels back on Set.
+    const live = () => myAccount.positions.find((p) => p.id === pos.id) || pos;
     const sltpText = () => {
-      const sl = pos.stopLoss ?? null;
-      const tp = pos.takeProfit ?? null;
+      const sl = live().stopLoss ?? null;
+      const tp = live().takeProfit ?? null;
       return sl === null && tp === null ? '' : `SL ${sl ?? '-'} · TP ${tp ?? '-'}`;
     };
     row.innerHTML = `
@@ -348,6 +351,9 @@ window.TW = window.TW || {};
           </span>
         </button>
         <div class="pnl" data-pnl>${TW.formatMoney(0)}</div>
+        <button class="btn pos-modify" data-modify-main aria-label="Modify ${pos.direction} ${pos.symbol}" title="Modify: stop loss, take profit, part close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
         <button class="btn pos-close" data-close aria-label="Close ${pos.direction} ${TW.Units.size(pos.symbol, pos.lots)} ${pos.symbol}" title="Close position">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
@@ -384,14 +390,17 @@ window.TW = window.TW || {};
       const result = await TW.emitAck('trade:modify', { positionId: pos.id, stopLoss, takeProfit });
       if (!result.success) TW.toast(result.error, 'danger');
       else {
-        pos.stopLoss = stopLoss;
-        pos.takeProfit = takeProfit;
+        delete slInput.dataset.dirty;
+        delete tpInput.dataset.dirty;
+        if (result.position) Object.assign(live(), { stopLoss: result.position.stopLoss, takeProfit: result.position.takeProfit });
         row.querySelector('[data-sltp-text]').textContent = sltpText();
         TW.toast('Stop loss / take profit updated', 'info');
       }
     });
+    for (const input of row.querySelectorAll('[data-sl], [data-tp]')) input.addEventListener('input', () => (input.dataset.dirty = '1'));
 
     row.querySelector('[data-modify]').addEventListener('click', () => openModifyModal(pos));
+    row.querySelector('[data-modify-main]').addEventListener('click', () => openModifyModal(pos));
 
     return row;
   }
@@ -399,99 +408,15 @@ window.TW = window.TW || {};
   // ---- Modify modal: move to breakeven + partial close ----------------------------
 
   function openModifyModal(pos) {
-    const live = myAccount.positions.find((p) => p.id === pos.id) || pos;
-
-    // A BUY's stop loss triggers against the bid, which sits one spread below the
-    // ask it opened at - so setting SL to the exact entry price on a position that
-    // hasn't yet moved into profit closes it on the very next tick. Real platforms
-    // only allow "move to breakeven" once the position is actually in profit;
-    // otherwise it's a footgun that silently force-closes the trade.
-    const quote = lastPrices[live.symbol];
-    const exitPrice = quote ? (live.direction === 'BUY' ? quote.bid : quote.ask) : live.entryPrice;
-    const currentPnl = quote ? liveClosePnl(live.direction, live.lots, live.entryPrice, exitPrice, live.symbol) : 0;
-    const canBreakeven = currentPnl > 0;
-
-    const overlay = document.createElement('div');
-    overlay.className = 'modify-modal-overlay';
-    overlay.innerHTML = `
-      <div class="modify-modal-card">
-        <h3>Modify Position</h3>
-        <div class="modify-modal-sub">${live.direction} ${live.lots} ${live.symbol} @ ${live.entryPrice}</div>
-
-        <div class="modify-modal-section">
-          <label>Stop Loss</label>
-          <button class="btn modify-breakeven-btn" data-breakeven ${canBreakeven ? '' : 'disabled'}
-            title="${canBreakeven ? '' : 'Available once this position is in profit'}">
-            Move to Breakeven (${live.entryPrice})${canBreakeven ? '' : ' — needs open profit'}
-          </button>
-        </div>
-
-        <div class="modify-modal-section">
-          <label>Partial Close</label>
-          <div class="modify-slider-row">
-            <input type="range" min="5" max="95" step="5" value="50" data-pct-slider />
-            <span class="modify-pct-value" data-pct-value>50%</span>
-          </div>
-          <div class="modify-pct-chips">
-            <button type="button" data-pct-chip="25">25%</button>
-            <button type="button" data-pct-chip="50" class="active">50%</button>
-            <button type="button" data-pct-chip="75">75%</button>
-          </div>
-        </div>
-
-        <div class="modify-modal-actions">
-          <button class="btn" data-cancel>Cancel</button>
-          <button class="btn btn-buy" data-confirm-partial>Close % Now</button>
-        </div>
-      </div>
-    `;
-
-    function close() {
-      overlay.remove();
-    }
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) close();
+    TW.ModifyPosition.open({
+      position: () => myAccount.positions.find((p) => p.id === pos.id) || null,
+      quote: () => lastPrices[pos.symbol] || null,
+      sizeLabel: (lots) => TW.Units.size(pos.symbol, lots),
+      partialSize: (lots, share) => (TW.Units.whole(pos.symbol) ? Math.round((lots * share) / 100) : Math.round(lots * share) / 100),
+      modify: (stopLoss, takeProfit) => TW.emitAck('trade:modify', { positionId: pos.id, stopLoss, takeProfit }),
+      closePartial: (percentage) => TW.emitAck('trade:close_partial', { positionId: pos.id, percentage }),
+      closeAll: () => TW.emitAck('trade:close', { positionId: pos.id }),
     });
-    overlay.querySelector('[data-cancel]').addEventListener('click', close);
-
-    overlay.querySelector('[data-breakeven]').addEventListener('click', async () => {
-      const result = await TW.emitAck('trade:modify', { positionId: live.id, stopLoss: live.entryPrice });
-      if (!result.success) TW.toast(result.error, 'danger');
-      else {
-        TW.toast('Stop loss moved to breakeven', 'info');
-        close();
-      }
-    });
-
-    const slider = overlay.querySelector('[data-pct-slider]');
-    const pctValue = overlay.querySelector('[data-pct-value]');
-    const chips = overlay.querySelectorAll('[data-pct-chip]');
-
-    function setPct(pct) {
-      slider.value = pct;
-      pctValue.textContent = `${pct}%`;
-      chips.forEach((c) => c.classList.toggle('active', Number(c.dataset.pctChip) === pct));
-    }
-
-    slider.addEventListener('input', () => {
-      pctValue.textContent = `${slider.value}%`;
-      chips.forEach((c) => c.classList.remove('active'));
-    });
-    chips.forEach((chip) => {
-      chip.addEventListener('click', () => setPct(Number(chip.dataset.pctChip)));
-    });
-
-    overlay.querySelector('[data-confirm-partial]').addEventListener('click', async () => {
-      const pct = Number(slider.value);
-      const result = await TW.emitAck('trade:close_partial', { positionId: live.id, percentage: pct });
-      if (!result.success) TW.toast(result.error, 'danger');
-      else {
-        TW.toast(`Closed ${pct}% of position`, 'info');
-        close();
-      }
-    });
-
-    document.body.appendChild(overlay);
   }
 
   function renderPositions() {
@@ -534,6 +459,14 @@ window.TW = window.TW || {};
         pnl = liveClosePnl(pos.direction, pos.lots, pos.entryPrice, exit, pos.symbol);
       }
       entry.pnlEl.textContent = TW.formatMoney(pnl);
+      // Keep the row's SL/TP boxes and label on the live levels (unless being typed in).
+      for (const [sel, val] of [['[data-sl]', pos.stopLoss], ['[data-tp]', pos.takeProfit]]) {
+        const input = entry.row.querySelector(sel);
+        if (input && !input.dataset.dirty && document.activeElement !== input) input.value = val ?? '';
+      }
+      const sltpEl = entry.row.querySelector('[data-sltp-text]');
+      const sltpNow = pos.stopLoss == null && pos.takeProfit == null ? '' : `SL ${pos.stopLoss ?? '-'} · TP ${pos.takeProfit ?? '-'}`;
+      if (sltpEl && sltpEl.textContent !== sltpNow) sltpEl.textContent = sltpNow;
       // Ticket (once the server has issued it) and time held.
       if (entry.metaEl) {
         const held = pos.openedAt ? Math.max(0, Math.floor((Date.now() - pos.openedAt) / 1000)) : null;
@@ -825,8 +758,8 @@ window.TW = window.TW || {};
     } else {
       TW.Sound.play(direction === 'BUY' ? 'buyPlaced' : 'sellPlaced');
       if (sltpMode === 'drag') {
-        if (mirrored) TW.toast(`Levels flipped for a ${direction}: TP ${body.takeProfit}, SL ${body.stopLoss}`, 'info');
-        dragLevels.reset(); // fresh lines for the next trade
+        dragLevels.park();
+        TW.toast(`${mirrored ? `Levels flipped for a ${direction}. ` : ''}SL ${body.stopLoss ?? 'off'} / TP ${body.takeProfit ?? 'off'} are on your trade - drag its lines to change them. Tap Drag for the next trade.`, 'info');
       } else {
         slInput.value = '';
         tpInput.value = '';
@@ -1701,7 +1634,10 @@ window.TW = window.TW || {};
     // second carries several data seconds, and 1m candles must still be the
     // real base bars. The clock below keeps showing real match time.
     const marketT = Number.isFinite(data.dataSeconds) ? data.dataSeconds : data.elapsedSeconds;
-    Object.entries(data.prices).forEach(([symbol, price]) => TW.Chart.pushTick(symbol, marketT, price.mid));
+    Object.entries(data.prices).forEach(([symbol, price]) => {
+      TW.Chart.pushTick(symbol, marketT, price.mid);
+      TW.Chart.setQuote(symbol, price.bid, price.ask);
+    });
     const speedBadge = document.getElementById('marketSpeedBadge');
     if (speedBadge) {
       const speed = Number(data.marketSpeed) || 1;

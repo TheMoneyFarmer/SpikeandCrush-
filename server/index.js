@@ -3245,6 +3245,15 @@ app.post('/api/competitions/:id/trade/modify', requireDb, requireCompetitionId, 
   }
 });
 
+app.post('/api/competitions/:id/trade/close_partial', requireDb, requireCompetitionId, authenticate, async (req, res) => {
+  try {
+    const { positionId, percentage } = req.body || {};
+    res.json({ success: true, ...(await compEngine.closePartial(req.params.id, req.tokenPlayer.id, positionId, percentage)) });
+  } catch (e) {
+    sendCompError(res, e, 'competition trade partial close');
+  }
+});
+
 app.get('/api/competitions/:id/leaderboard', requireDb, requireCompetitionId, authenticate, async (req, res) => {
   try {
     res.json(await compEngine.getLeaderboard(req.params.id, req.tokenPlayer.id));

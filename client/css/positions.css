@@ -17,12 +17,15 @@ html:root .position-row .info { display: flex; flex-direction: column; gap: 1px;
 html:root .position-row .pnl { min-width: 0; flex: 0 0 auto; font-size: 13px; font-weight: 600; }
 html:root .pos-close { flex: 0 0 auto; width: 32px; height: 32px; min-height: 32px !important; padding: 0 !important; display: grid; place-items: center; border-radius: 8px; background: transparent; border: 1px solid var(--c-hair-2); color: var(--c-mute); }
 html:root .pos-close:hover { color: var(--c-crush); border-color: var(--c-crush); }
+/* Modify: SL/TP, breakeven, part close (always visible, like MT5's double-click) */
+html:root .pos-modify { flex: 0 0 auto; width: 32px; height: 32px; min-height: 32px !important; padding: 0 !important; display: grid; place-items: center; border-radius: 8px; background: transparent; border: 1px solid var(--c-hair-2); color: var(--c-mute); }
+html:root .pos-modify:hover { color: var(--c-on); border-color: var(--c-on); }
 html:root .position-row .position-sltp-row { display: none; margin: 0 8px; padding: 8px 0 10px; gap: 6px; border-top: 1px solid var(--c-hair); }
 html:root .position-row.open .position-sltp-row { display: flex; }
 html:root .position-row.open { border-color: var(--c-hair-2); }
 html:root .position-sltp-row input { width: 76px; min-height: 32px; }
 html:root .position-sltp-row .btn { min-height: 32px; padding: 0 12px; font-size: 12px; }
 @media (pointer: coarse) {
-  html:root .pos-close { width: 40px; height: 40px; min-height: 40px !important; }
+  html:root .pos-close, html:root .pos-modify { width: 40px; height: 40px; min-height: 40px !important; }
 }
 

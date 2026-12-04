@@ -124,6 +124,52 @@ TW.Chart = (function () {
     return ['USDJPY', 'USDCHF', 'USDCAD'].includes(symbol) ? amount / priceB : amount;
   }
 
+  // Decimals per symbol, learned from the server's own bid/ask (e.g. 0.95064 -> 5,
+  // 3254.43 -> 2). The price axis and every SL/TP/entry label use it, so a level
+  // is never shown rounded to another instrument's precision after a switch.
+  const precision = {};
+  const lastQuote = {};
+  let bidLine = null;
+  let askLine = null;
+  function decimalsOf(v) {
+    const s = String(v);
+    if (s.includes('e')) return 0;
+    return (s.split('.')[1] || '').length;
+  }
+  function applyPriceFormat() {
+    if (!series) return;
+    const p = Math.min(8, precision[activeSymbol] ?? 2);
+    series.applyOptions({ priceFormat: { type: 'price', precision: p, minMove: Number((1 / 10 ** p).toFixed(p)) } });
+  }
+  function drawQuoteLines() {
+    if (!series) return;
+    const q = lastQuote[activeSymbol];
+    if (!q) return;
+    const ct = getChartTheme();
+    if (!bidLine) bidLine = series.createPriceLine({ price: q.bid, color: ct.text, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'Bid' });
+    else bidLine.applyOptions({ price: q.bid });
+    if (!askLine) askLine = series.createPriceLine({ price: q.ask, color: '#ff4d5e', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'Ask' });
+    else askLine.applyOptions({ price: q.ask });
+  }
+  // Called with every quote (all symbols). Stops trigger on these, not on the
+  // mid the candles are drawn from: a BUY closes on the Bid, a SELL on the Ask.
+  function setQuote(symbol, bid, ask) {
+    if (!Number.isFinite(bid) || !Number.isFinite(ask)) return;
+    lastQuote[symbol] = { bid, ask };
+    const d = Math.max(decimalsOf(bid), decimalsOf(ask));
+    if (d > (precision[symbol] ?? -1)) {
+      precision[symbol] = d;
+      if (symbol === activeSymbol) applyPriceFormat();
+    }
+    if (symbol === activeSymbol && !ghosted) drawQuoteLines();
+  }
+  // The price a position closes at right now (Bid for a BUY, Ask for a SELL).
+  function closingPriceFor(symbol, direction) {
+    const q = lastQuote[symbol];
+    if (q) return direction === 'SELL' ? q.ask : q.bid;
+    return currentPriceFor(symbol);
+  }
+
   function currentPriceFor(symbol) {
     const ticks = rawTicks[symbol];
     return ticks && ticks.length ? ticks[ticks.length - 1].mid : null;
@@ -242,6 +288,7 @@ TW.Chart = (function () {
     // a test can check the crosshair lands where the finger is (e.g. under a
     // rotated layout). Never on in normal play.
     if (/[?&]pltest=1\b/.test(location.search)) chart.subscribeCrosshairMove((p) => { window.__plCrosshair = p && p.point ? { x: p.point.x, y: p.point.y } : null; });
+    if (/[?&]pltest=1\b/.test(location.search)) window.__priceToY = (price) => (series ? series.priceToCoordinate(price) : null);
     series = chart.addCandlestickSeries({
       // The price scale always includes the Drag-mode lines, so they never
       // sit off-screen where they can't be seen or grabbed.
@@ -450,7 +497,17 @@ TW.Chart = (function () {
     positionLines.forEach((lines) => removePositionLineSet(lines));
     positionLines.clear();
     positionData.delete(DRAFT);
+    applyPriceFormat();
+    // A price range zoomed or dragged on the last instrument would leave this
+    // one's candles off-screen (it looked like the chart had vanished until a
+    // reload), and a view scrolled back in time would look frozen: every
+    // switch starts on auto-scale at the latest candle.
+    if (series) series.priceScale().applyOptions({ autoScale: true });
     refreshActiveSeries();
+    if (chart) chart.timeScale().scrollToRealTime();
+    if (bidLine) { series.removePriceLine(bidLine); bidLine = null; }
+    if (askLine) { series.removePriceLine(askLine); askLine = null; }
+    drawQuoteLines();
     symbolChangeSubscribers.forEach((fn) => fn(symbol, prevSymbol));
     setPositionLines(lastPositions);
   }
@@ -731,8 +788,15 @@ TW.Chart = (function () {
 
     function findLineNear(y) {
       const threshold = isMobileDrag ? 22 : 8;
+      let entryHit = null;
       for (const [id, data] of positionData) {
         if (data.symbol !== activeSymbol) continue;
+        // The entry line of an open position: dragging it pulls out a new SL
+        // or TP, the way MT5 does (which one follows the side you drag to).
+        if (!data.draft && !entryHit && data.entryPrice && (!data.stopLoss || !data.takeProfit)) {
+          const ey = series.priceToCoordinate(data.entryPrice);
+          if (ey !== null && Math.abs(ey - y) <= threshold) entryHit = { positionId: id, field: 'entry' };
+        }
         if (data.stopLoss) {
           const ly = series.priceToCoordinate(data.stopLoss);
           if (ly !== null && Math.abs(ly - y) <= threshold) return { positionId: id, field: 'stopLoss' };
@@ -742,7 +806,14 @@ TW.Chart = (function () {
           if (ly !== null && Math.abs(ly - y) <= threshold) return { positionId: id, field: 'takeProfit' };
         }
       }
-      return null;
+      return entryHit;
+    }
+
+    // Which level a drag from the entry line is making, from the side it is on.
+    function fieldFromEntry(data, price) {
+      const above = price > data.entryPrice;
+      if (data.direction === 'BUY') return above ? 'takeProfit' : 'stopLoss';
+      return above ? 'stopLoss' : 'takeProfit';
     }
 
     // Entry stays fixed - only SL/TP can ever be dragged (never offered by findLineNear).
@@ -757,23 +828,24 @@ TW.Chart = (function () {
         if ((price - cur) * (other - cur) > 0) return { valid: false, reason: 'Keep SL and TP on opposite sides of the price' };
         return { valid: true };
       }
-      if (field === 'stopLoss') {
-        if (data.direction === 'BUY' && price >= data.entryPrice) return { valid: false, reason: 'Stop loss must stay below entry for a BUY' };
-        if (data.direction === 'SELL' && price <= data.entryPrice) return { valid: false, reason: 'Stop loss must stay above entry for a SELL' };
-      } else {
-        if (data.direction === 'BUY' && price <= data.entryPrice) return { valid: false, reason: 'Take profit must stay above entry for a BUY' };
-        if (data.direction === 'SELL' && price >= data.entryPrice) return { valid: false, reason: 'Take profit must stay below entry for a SELL' };
-      }
-      const current = currentPriceFor(data.symbol);
-      if (current !== null && Math.abs(price - current) < 2 * pip) {
-        return { valid: false, reason: 'Too close to the current price (min 2 pips) - would trigger instantly' };
-      }
+      // As in MT5: levels are checked against the price the position closes at
+      // (Bid for a BUY, Ask for a SELL), not the entry - so a stop can be moved
+      // past entry to lock in profit, but never to where it would fire at once.
+      const close = closingPriceFor(data.symbol, data.direction);
+      if (close === null) return { valid: true };
+      const buy = data.direction === 'BUY';
+      if (field === 'stopLoss' && (buy ? price >= close : price <= close)) return { valid: false, reason: `Stop loss must be ${buy ? 'below the Bid' : 'above the Ask'} (${close})` };
+      if (field === 'takeProfit' && (buy ? price <= close : price >= close)) return { valid: false, reason: `Take profit must be ${buy ? 'above the Bid' : 'below the Ask'} (${close})` };
+      if (Math.abs(price - close) < pip) return { valid: false, reason: 'Too close to the current price - would trigger instantly' };
       return { valid: true };
     }
 
     function drawDragLine(price, color) {
-      const lines = positionLines.get(dragging.positionId);
-      if (!lines) return;
+      let lines = positionLines.get(dragging.positionId);
+      if (!lines) {
+        lines = {};
+        positionLines.set(dragging.positionId, lines);
+      }
       const key = dragging.field === 'stopLoss' ? 'sl' : 'tp';
       if (lines[key]) series.removePriceLine(lines[key]);
       lines[key] = series.createPriceLine({
@@ -832,7 +904,8 @@ TW.Chart = (function () {
       ensureOverlayEls();
       const data = positionData.get(hit.positionId);
       if (!data) return false;
-      dragging = { positionId: hit.positionId, field: hit.field, startPrice: data[hit.field] };
+      const fromEntry = hit.field === 'entry';
+      dragging = { positionId: hit.positionId, field: fromEntry ? null : hit.field, fromEntry, startPrice: fromEntry ? null : data[hit.field], orig: { stopLoss: data.stopLoss ?? null, takeProfit: data.takeProfit ?? null } };
       chart.applyOptions({ handleScroll: false, handleScale: false });
       container.style.cursor = 'ns-resize';
       return true;
@@ -844,6 +917,20 @@ TW.Chart = (function () {
       if (price === null) return;
       const data = positionData.get(dragging.positionId);
       if (!data) return;
+      if (dragging.fromEntry) {
+        const field = fieldFromEntry(data, price);
+        if (field !== dragging.field) {
+          // Switched sides: put the other level back as it was.
+          const lines = positionLines.get(dragging.positionId);
+          if (dragging.field && lines) {
+            const key = dragging.field === 'stopLoss' ? 'sl' : 'tp';
+            if (lines[key]) { series.removePriceLine(lines[key]); lines[key] = null; }
+            data[dragging.field] = dragging.orig[dragging.field];
+          }
+          dragging.field = field;
+          dragging.startPrice = dragging.orig[field];
+        }
+      }
       const result = validate(data, dragging.field, price);
       data[dragging.field] = price;
       drawDragLine(price, result.valid ? DRAG_COLOR : FLASH_COLOR);
@@ -887,14 +974,22 @@ TW.Chart = (function () {
         dragging = null;
         return;
       }
-      const finalPrice = data[field];
+      if (!field) {
+        dragging = null;
+        setPositionLines(lastPositions);
+        return;
+      }
+      const p = precision[data.symbol];
+      const finalPrice = p === undefined ? data[field] : Number(Number(data[field]).toFixed(p));
+      data[field] = finalPrice;
       const result = validate(data, field, finalPrice);
 
       if (!result.valid) {
         data[field] = startPrice;
         if (TW.toast) TW.toast(result.reason, 'danger');
-        flashInvalid(positionId, field, startPrice);
         dragging = null;
+        if (startPrice === null || startPrice === undefined) setPositionLines(lastPositions);
+        else flashInvalid(positionId, field, startPrice);
         return;
       }
 
@@ -993,6 +1088,9 @@ TW.Chart = (function () {
     DEFAULT_TIMEFRAME,
     PRE_MATCH_SECONDS,
     init,
+    setQuote,
+    closingPrice: (symbol, direction) => closingPriceFor(symbol, direction),
+    precisionOf: (symbol) => precision[symbol],
     pushTick,
     loadPreMatchHistory,
     setActiveSymbol,

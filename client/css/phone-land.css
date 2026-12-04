@@ -213,7 +213,7 @@ body.pl .position-row { background: var(--pl-tile); border: 1px solid var(--pl-l
 body.pl .position-row .position-sltp-row { display: flex !important; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 body.pl .position-row .position-sltp-row input { width: 86px; min-height: 36px; background: var(--pl-bg); border: 1px solid var(--pl-line); border-radius: 8px; color: var(--pl-text); padding: 0 6px; }
 body.pl .position-row .btn { min-height: 40px; }
-body.pl .position-row .pos-close { min-width: 44px; min-height: 44px; }
+body.pl .position-row .pos-close, body.pl .position-row .pos-modify { min-width: 44px; min-height: 44px; }
 body.pl .pos-meta { display: block; color: var(--pl-muted); font-size: 10px; }
 body.pl .pl-root.pl-locked .pos-close { opacity: .35; pointer-events: none; }
 body.pl .pl-root.pl-locked .position-row::before { content: 'LOCKED'; float: right; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 77, 94, .15); color: var(--pl-crush); font: 700 9px Inter, sans-serif; letter-spacing: .06em; }

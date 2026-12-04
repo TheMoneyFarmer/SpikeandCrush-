@@ -1990,6 +1990,25 @@ function createGameEngine(io, notifyPlayer, updatePresence, notifyFriendsOfWin, 
       if (tp !== null && (!Number.isFinite(tp) || tp <= 0)) return { success: false, error: 'Invalid take profit price' };
       position.takeProfit = tp;
     }
+    // MT5 "invalid stops": a level must sit on the right side of the price the
+    // position closes at right now (Bid for a BUY, Ask for a SELL), or it would
+    // fire the instant it is set. Anything past the entry is fine (a stop moved
+    // into profit). Only the levels this request changes are checked.
+    const nowMs = Date.now();
+    const quote = getEffectivePrice(match, position.symbol, getElapsedSeconds(match, nowMs), nowMs, player.id);
+    const close = position.direction === 'BUY' ? quote.bid : quote.ask;
+    const buy = position.direction === 'BUY';
+    const bad = (field, v) => v !== null && (field === 'sl' ? (buy ? v >= close : v <= close) : buy ? v <= close : v >= close);
+    if (stopLoss !== undefined && bad('sl', position.stopLoss)) {
+      position.stopLoss = before.sl;
+      position.takeProfit = before.tp;
+      return { success: false, error: `Stop loss must be ${buy ? 'below the Bid' : 'above the Ask'} (${close})` };
+    }
+    if (takeProfit !== undefined && bad('tp', position.takeProfit)) {
+      position.stopLoss = before.sl;
+      position.takeProfit = before.tp;
+      return { success: false, error: `Take profit must be ${buy ? 'above the Bid' : 'below the Ask'} (${close})` };
+    }
     recordLevelChange(match, player, position, before, { by: 'player' });
     emitToPlayer(match, player.id, 'trade:executed', { position, modified: true });
     return { success: true, position };
