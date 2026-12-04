@@ -8,6 +8,7 @@ window.TW = window.TW || {};
 // dozens of existing call sites depend on them working unchanged.
 (function () {
   let supabaseClient = null;
+  let googleClientId = null;
 
   // A friendly (not error-red) line inside a form's error slot, with an
   // optional "send it again" button. Cleared like any error on the next submit.
@@ -68,6 +69,7 @@ window.TW = window.TW || {};
     }
     supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
     window.supabaseClient = supabaseClient;
+    googleClientId = config.googleClientId || null;
 
     setInterval(refreshTokenIfNeeded, 50 * 60 * 1000);
 
@@ -123,6 +125,94 @@ window.TW = window.TW || {};
       options: { redirectTo: `${window.location.origin}/auth-callback` },
     });
     if (error) TW.toast(error.message, 'danger');
+  };
+
+  // ---- Google's own sign-in button (Google Identity Services) ----
+  // The redirect sign-in above sends Google a Supabase return address, so
+  // Google's account picker says "continue to <project>.supabase.co". With
+  // Google's button the picker names this site instead: Google hands the page
+  // a signed ID token, Supabase verifies it (signInWithIdToken) and we finish
+  // exactly like auth-callback does. If Google's script cannot load, the
+  // page's normal button (loginWithGoogle) stays as the fallback.
+  let gis = null; // { raw, hashed } nonce for this page, plus the Terms flag
+  const loadGis = () => new Promise((resolve, reject) => {
+    if (window.google && window.google.accounts && window.google.accounts.id) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => (window.google && window.google.accounts && window.google.accounts.id ? resolve() : reject(new Error('Google sign-in did not load')));
+    s.onerror = () => reject(new Error('Google sign-in did not load'));
+    setTimeout(() => reject(new Error('Google sign-in timed out')), 8000);
+    document.head.appendChild(s);
+  });
+  async function makeNonce() {
+    const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    return { raw, hashed: Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('') };
+  }
+
+  // Same finish as auth-callback.html: create or load the player, store the
+  // session, then go where the player was heading.
+  TW.completeOAuthSignIn = async function completeOAuthSignIn(session, termsAccepted) {
+    let firstTouch = null;
+    try { firstTouch = JSON.parse(localStorage.getItem('sc_ft') || sessionStorage.getItem('sc_ft') || 'null'); } catch (_) {}
+    const meta = (session.user && session.user.user_metadata) || {};
+    const res = await fetch('/api/auth/oauth-callback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ name: meta.full_name || meta.name, firstTouch, termsAccepted: termsAccepted === true }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || 'Could not complete sign in.');
+    await TW.establishSession(session.access_token, session.refresh_token, json.player);
+    if (window.initOrientationLock) window.initOrientationLock();
+    const redirect = TW.consumePostLoginRedirect ? TW.consumePostLoginRedirect() : null;
+    window.location.href = redirect || '/trading-floor';
+  };
+
+  async function onGoogleCredential(resp) {
+    try {
+      if (TW.toast) TW.toast('Signing you in…', 'info');
+      const { data, error } = await supabaseClient.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce: gis.raw });
+      if (error || !data || !data.session) throw error || new Error('Could not complete sign in.');
+      await TW.completeOAuthSignIn(data.session, gis.agreed);
+    } catch (e) {
+      console.warn('[auth.js] Google sign-in failed:', e && e.message);
+      if (TW.toast) TW.toast((e && e.message) || 'Google sign-in failed. Try again.', 'danger');
+    }
+  }
+
+  // Put Google's button into `slot` and hide `fallback` (the page's own
+  // button) once it is showing. agreed: the button sits beside the Terms line.
+  TW.mountGoogleButton = async function mountGoogleButton(slot, { agreed = false, fallback = null } = {}) {
+    if (!slot) return false;
+    try {
+      await ready;
+      if (!supabaseClient || !googleClientId || !window.crypto || !crypto.subtle) return false;
+      await loadGis();
+      if (!gis) {
+        gis = { ...(await makeNonce()), agreed };
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: onGoogleCredential,
+          nonce: gis.hashed,
+          context: 'signin',
+          ux_mode: 'popup',
+          itp_support: true,
+          use_fedcm_for_button: true,
+        });
+      }
+      gis.agreed = agreed;
+      const width = Math.round(Math.max(220, Math.min(400, slot.clientWidth || (fallback && fallback.clientWidth) || 320)));
+      window.google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width });
+      slot.hidden = false;
+      if (fallback) fallback.hidden = true;
+      return true;
+    } catch (e) {
+      console.warn('[auth.js] Google button unavailable, using the redirect sign-in:', e && e.message);
+      slot.hidden = true;
+      if (fallback) fallback.hidden = false;
+      return false;
+    }
   };
 
   TW.handleForgotPassword = async function handleForgotPassword() {

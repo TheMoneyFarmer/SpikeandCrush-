@@ -4048,11 +4048,31 @@ async function footerSocials() {
   return socialsCache.links;
 }
 
+// The Google OAuth client ID for Google's own sign-in button (client/js/auth.js).
+// It is public by design (it is in every Google sign-in link). GOOGLE_CLIENT_ID
+// sets it; otherwise it is read once from Supabase's Google sign-in redirect, so
+// the button uses exactly the client Supabase is configured with.
+const googleIdCache = { id: null, at: 0 };
+async function googleClientId() {
+  if (process.env.GOOGLE_CLIENT_ID) return process.env.GOOGLE_CLIENT_ID;
+  if (!process.env.SUPABASE_URL) return null;
+  if (Date.now() - googleIdCache.at < (googleIdCache.id ? 6 * 3600e3 : 5 * 60e3)) return googleIdCache.id;
+  googleIdCache.at = Date.now();
+  try {
+    const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/authorize?provider=google`, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
+    const loc = r.headers.get('location') || '';
+    const id = new URL(loc).searchParams.get('client_id');
+    googleIdCache.id = /^[\w.-]+\.apps\.googleusercontent\.com$/.test(id || '') ? id : null;
+  } catch (e) { googleIdCache.id = null; }
+  return googleIdCache.id;
+}
+
 app.get('/api/config/public', async (req, res) => {
   const socials = await footerSocials();
   const f = flags.get();
   res.json({
     socials,
+    googleClientId: await googleClientId(),
     flags: { maintenance: f.maintenance, maintenanceMessage: f.maintenance ? featureFlags.MESSAGES.maintenance(f) : '', signups: f.signups, coinRewards: f.coinRewards },
     supabaseUrl: process.env.SUPABASE_URL || null,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY || null,
