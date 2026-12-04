@@ -149,11 +149,11 @@ body.lb-page .lb-btn.lb-btn-gold:hover { background: var(--c-blue-press); border
   body.lb-page .lb-hero::after { background: linear-gradient(90deg, color-mix(in srgb, var(--c-deep) 95%, transparent) 0%, color-mix(in srgb, var(--c-deep) 70%, transparent) 40%, transparent 100%), linear-gradient(0deg, color-mix(in srgb, var(--c-deep) 85%, transparent) 0%, transparent 50%); }
 }
 
-/* hero key art: live chart (js/hero-chart.js) on the right half */
+/* hero key art: Bull vs Bear (js/hero-chart.js) on the right side */
 .lb-hero { position: relative; isolation: isolate; }
 .lb-hero > .hero-chart { position: absolute; top: 0; right: 0; bottom: 0; width: 70%; height: 100%; z-index: 0; }
 .lb-hero > :not(.hero-chart) { position: relative; z-index: 1; }
 .lb-hero::after { z-index: 0; }
-@media (max-width: 1023px) { .lb-hero > .hero-chart { width: 100%; opacity: .2; } }
+@media (max-width: 1023px) { .lb-hero > .hero-chart { width: 100%; opacity: .45; } }
 body.lb-page .tab-label { text-transform: none; }
 .lb-tick .px { color: var(--c-on); }
