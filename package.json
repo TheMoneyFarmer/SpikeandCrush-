@@ -19,7 +19,7 @@
     "school:build": "node scripts/school-build.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.124.0",
+    "@anthropic-ai/sdk": "^1.15.0",
     "@supabase/supabase-js": "^2.45.4",
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.1",
