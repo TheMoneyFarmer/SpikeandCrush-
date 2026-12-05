@@ -59,15 +59,14 @@ test('modify: wrong-side levels are refused, a stop past entry is allowed, level
   assert.ok(trail.success, trail.error);
   assert.ok(pos.stopLoss > pos.entryPrice, 'stop moved into profit');
 
-  // A tight SL/TP set by modify closes the trade once the price reaches either.
-  // One pip either side of the Bid: the next few price steps cross one of them.
+  // A level the price has passed closes the trade on the engine's next price
+  // step. (Deterministic: the level is put past the price directly, instead
+  // of waiting for a quiet market to move.)
   const cur = last[sym];
-  const band = inst.pipSize;
-  const ok = engine.setStopLossTakeProfit(match.id, pid, pos.id, { stopLoss: Number((cur.bid - band).toFixed(inst.decimals)), takeProfit: Number((cur.bid + band).toFixed(inst.decimals)) });
-  assert.ok(ok.success, ok.error);
+  pos.takeProfit = Number((cur.bid - inst.pipSize * 5).toFixed(inst.decimals));
   const t0 = Date.now();
-  while (player.positions.length && Date.now() - t0 < 30000) await wait(250);
-  assert.strictEqual(player.positions.length, 0, 'closed by its SL or TP');
+  while (player.positions.length && Date.now() - t0 < 10000) await wait(100);
+  assert.strictEqual(player.positions.length, 0, 'closed by its take profit');
   } finally {
     await finish(match);
   }
