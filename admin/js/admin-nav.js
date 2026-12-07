@@ -32,7 +32,7 @@ window.Admin = window.Admin || {};
       { key: 'school', label: 'Chart School', href: '/school.html' },
     ]},
     { group: 'Sponsors', icon: 'handshake', items: [
-      { key: 'sponsors', label: 'Sponsors', href: '/sponsors.html' },
+      { key: 'sponsors', label: 'Ads and sponsors', href: '/sponsors.html' },
       { key: 'leads', label: 'Leads', href: '/leads.html' },
       { key: 'tournaments-sponsors', label: 'Broker partners', href: '/tournaments.html?tab=sponsors' },
       { key: 'lobby-settings', label: 'Lobby Settings', href: '/sponsors.html?tab=lobby' },

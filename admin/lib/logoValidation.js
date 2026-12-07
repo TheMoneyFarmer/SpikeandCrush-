@@ -56,6 +56,19 @@ function validateLogo(buf) {
   return { ok: true, ext: 'svg', contentType: 'image/svg+xml', buffer: Buffer.from(clean, 'utf8'), sanitized: clean !== buf.toString('utf8') };
 }
 
+// Ad pictures (native ads): JPG, PNG or WebP by their bytes, 2 MB max. No SVG:
+// a photo-sized picture has no reason to carry markup.
+const MAX_AD_IMAGE_BYTES = 2 * 1024 * 1024;
+function validateAdImage(buf) {
+  if (!Buffer.isBuffer(buf) || !buf.length) return { ok: false, error: 'No file uploaded' };
+  if (buf.length > MAX_AD_IMAGE_BYTES) return { ok: false, error: 'Each picture must be 2 MB or smaller' };
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { ok: true, ext: 'jpg', contentType: 'image/jpeg', buffer: buf };
+  const type = sniffImageType(buf);
+  if (type === 'png') return { ok: true, ext: 'png', contentType: 'image/png', buffer: buf };
+  if (type === 'webp') return { ok: true, ext: 'webp', contentType: 'image/webp', buffer: buf };
+  return { ok: false, error: 'Pictures must be JPG, PNG or WebP' };
+}
+
 function isHttpUrl(value) {
   try {
     const u = new URL(String(value).trim());
@@ -65,4 +78,4 @@ function isHttpUrl(value) {
   }
 }
 
-module.exports = { MAX_LOGO_BYTES, sniffImageType, sanitizeSvg, validateLogo, isHttpUrl };
+module.exports = { MAX_LOGO_BYTES, MAX_AD_IMAGE_BYTES, sniffImageType, sanitizeSvg, validateLogo, validateAdImage, isHttpUrl };

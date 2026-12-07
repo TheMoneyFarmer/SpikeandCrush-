@@ -107,7 +107,7 @@
   .tw-tier-badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tier) 55%, transparent); background: color-mix(in srgb, var(--tier) 14%, transparent); color: var(--tier); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 </style>
   <link rel="stylesheet" href="/css/console.css" />
-  <link rel="stylesheet" href="/css/sponsor-slots.css" />
+  <link rel="stylesheet" href="/css/ads.css" />
 <script src="/js/analytics.js" defer></script>
 </head>
 <body data-page="leaderboard">
@@ -117,7 +117,6 @@
     <div class="panel lbp-head" data-candle-bg>
       <h2>Global Leaderboard</h2>
     </div>
-    <div data-slot="leaderboard_header" data-target="leaderboard" hidden style="margin-bottom:12px"></div>
     <div class="panel">
       <div class="lb-controls">
         <select id="periodSelect">
@@ -229,7 +228,19 @@
           lbBody.appendChild(tr);
         };
 
-        data.leaderboard.forEach((row) => renderRow(row, me && row.id === me.id));
+        data.leaderboard.forEach((row, i) => {
+          renderRow(row, me && row.id === me.id);
+          // One ad row in the list, after the top 3 (or at the end of a short list).
+          if (i === Math.min(2, data.leaderboard.length - 1) && window.TW && TW.SponsorSlots) {
+            const ad = document.createElement('tr');
+            ad.className = 'adx-tr';
+            ad.dataset.adHost = '';
+            ad.hidden = true;
+            ad.innerHTML = '<td colspan="6"><div data-slot="leaderboard_header" data-target="leaderboard" hidden></div></td>';
+            lbBody.appendChild(ad);
+            TW.SponsorSlots.renderInto(ad.querySelector('[data-slot]'));
+          }
+        });
 
         if (data.leaderboard.length === 0) {
           lbBody.innerHTML = '<tr><td colspan="6" class="text-secondary">No players match these filters.</td></tr>';
@@ -269,6 +280,7 @@
       <p class="legal-text">© 2026 Spike &amp; Crush</p>
     </div>
   </footer>
+  <script src="/js/ad-render.js"></script>
   <script src="/js/sponsor-slots.js"></script>
   <script src="js/support-widget.js"></script>
   <script src="/js/candle-bg.js"></script>

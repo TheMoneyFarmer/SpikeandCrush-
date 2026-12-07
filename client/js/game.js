@@ -1179,7 +1179,7 @@ window.TW = window.TW || {};
       <aside class="ea-side" aria-label="Your results">
         ${me ? `<div class="ea-stats">
           <div class="ea-stat"><span class="ea-lbl">War Rating</span><b class="${me.ratingChange >= 0 ? 'text-buy' : 'text-sell'}">${me.ratingChange >= 0 ? '+' : ''}${me.ratingChange} <span class="mono ea-dim">${me.newRating}</span></b></div>
-          <div class="ea-stat"><span class="ea-lbl">Coins won</span><b class="ea-gold">${me.coinsAwarded ? `+${me.coinsAwarded} coins` : '0 coins'}</b><div data-slot="result_screen" data-target="mode:${esc(lastState?.mode || '')}" data-variant="line" hidden></div></div>
+          <div class="ea-stat"><span class="ea-lbl">Coins won</span><b class="ea-gold">${me.coinsAwarded ? `+${me.coinsAwarded} coins` : '0 coins'}</b></div>
           <div class="ea-stat"><span class="ea-lbl">Best trade</span><b class="mono ${me.bestTrade >= 0 ? 'text-buy' : 'text-sell'}">${money(me.bestTrade || 0)}</b></div>
           <div class="ea-stat"><span class="ea-lbl">Trades · Cards played</span><b>${me.tradesMade} · ${me.cardsPlayed}</b></div>
           ${myAccountNumber ? `<div class="ea-stat"><span class="ea-lbl">Account</span><b class="mono"><a href="/my-accounts?n=${myAccountNumber}" style="color:inherit">${myAccountNumber}</a></b><div class="ea-lbl">Full trade history and statement</div></div>` : ''}

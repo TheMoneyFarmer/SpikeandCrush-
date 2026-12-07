@@ -11,7 +11,7 @@ const { supabase, isConfigured } = require('../lib/supabaseAdmin');
 const { audit } = require('../lib/audit');
 const { sendEmail } = require('../lib/email');
 const lifecycle = require('../../server/sponsorLifecycle');
-const { MAX_LOGO_BYTES, validateLogo, isHttpUrl } = require('../lib/logoValidation');
+const { MAX_LOGO_BYTES, MAX_AD_IMAGE_BYTES, validateLogo, validateAdImage, isHttpUrl } = require('../lib/logoValidation');
 const crypto = require('crypto');
 const { SLOTS, SLOT_NAMES, signPreview } = require('../../server/sponsorSlots');
 const { renderReport, summarise, hashToken, waitingFor } = require('../../server/sponsorReport');
@@ -27,11 +27,28 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const PLACEMENT_STATUSES = ['draft', 'active', 'paused', 'ended'];
 const CREATIVES = ['logo', 'logo_tagline', 'logo_tagline_cta'];
 // A target is 'all' or one exact thing a slot can be about.
-const TARGET_RE = /^(all|leaderboard|lobby|discover|mode:[a-z_]{2,20}|competition:[A-Za-z0-9_-]{2,40}|partner:[0-9a-f-]{36}|cosmetic:[A-Za-z0-9_-]{1,60})$/;
+const TARGET_RE = /^(all|leaderboard|lobby|discover|competitions|shop|mode:[a-z_]{2,20}|competition:[A-Za-z0-9_-]{2,40}|partner:[0-9a-f-]{36}|cosmetic:[A-Za-z0-9_-]{1,60})$/;
 const SITE = () => String(process.env.SITE_URL || 'https://www.spikeandcrush.com').replace(/\/$/, '');
 const dayStr = (d) => d.toISOString().slice(0, 10);
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_LOGO_BYTES, files: 1 } });
+const uploadAdImages = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_AD_IMAGE_BYTES, files: 5 } });
+// Ad pictures must be files we uploaded to our own storage bucket.
+const STORAGE_HOST = (() => { try { return new URL(process.env.SUPABASE_URL).hostname; } catch (e) { return ''; } })();
+function isOurAdImage(u) {
+  try {
+    const x = new URL(String(u));
+    return x.protocol === 'https:' && x.hostname === STORAGE_HOST && x.pathname.includes(`/${'sponsor-logos'}/`);
+  } catch (e) { return false; }
+}
+// The fields that make up an ad's look; one ad shown in several spots shares them.
+const CREATIVE_COLS = ['headline', 'body', 'images', 'cta_text', 'cta_url', 'freq_cap', 'tagline', 'creative'];
+// Before 20261207120000_native_ads.sql has run, the new columns are missing.
+function friendlyDbError(e) {
+  const m = String((e && e.message) || e || '');
+  if (/headline|images|freq_cap|ad_group|\bbody\b|comp_grid_card|shop_tile|slot_chk/.test(m)) return 'The native ads SQL (20261207120000_native_ads.sql) has not been run on this database yet.';
+  return m;
+}
 
 function requireEditor(req, res, next) {
   if (!req.admin || !['super_admin', 'admin'].includes(req.admin.role)) {
@@ -128,9 +145,19 @@ function sponsorFields(body, { partial }) {
 }
 
 const SLOT_TITLES = {
-  lobby_strip: 'Lobby strip', competition_card: 'Competition card', prematch: 'Match countdown',
-  match_header_chip: 'Match header chip', spike_strip_tag: 'Spike strip tag', result_screen: 'Result screen',
-  leaderboard_header: 'Leaderboard header', event_banner: 'Event banner', email_footer: 'Email footer', cosmetic: 'Cosmetic item',
+  event_banner: 'Lobby feature', lobby_strip: 'Lobby feed', comp_grid_card: 'Competitions grid',
+  leaderboard_header: 'Leaderboard row', result_screen: 'Match result', prematch: 'Match countdown',
+  shop_tile: 'Shop tile', competition_card: 'Competition sponsor line', cosmetic: 'Shop item sponsor line',
+  match_header_chip: 'Match header chip', spike_strip_tag: 'Spike strip text', email_footer: 'Email footer',
+};
+// Where each spot sits, for the editor's checklist.
+const SLOT_WHERE = {
+  event_banner: 'big card at the top of the lobby and the Discover panel', lobby_strip: 'cards in the lobby feed',
+  comp_grid_card: 'a card among the competitions', leaderboard_header: 'a row inside leaderboards',
+  result_screen: 'a card after each match', prematch: 'while players wait for a match',
+  shop_tile: 'a tile in the shop', competition_card: 'name line on a competition you sponsor',
+  cosmetic: 'name line on a shop item you sponsor', match_header_chip: 'tiny chip in the match header (wide screens)',
+  spike_strip_tag: 'one line in the spike strip', email_footer: 'a line in emails',
 };
 const LEGACY_FOR = { lobby_strip: 'global_strip', competition_card: 'competition', match_header_chip: 'mode' };
 
@@ -147,9 +174,10 @@ function previewPath(p) {
   const comp = t.startsWith('competition:') ? t.slice(12) : null;
   switch (p.slot) {
     case 'competition_card': return /^(daily|weekly|weekend|monthly)$/.test(comp || '') ? `/competitions/${comp}` : '/competitions';
+    case 'comp_grid_card': return '/competitions';
     case 'leaderboard_header': return '/leaderboard';
     case 'event_banner': return t === 'discover' ? '/discover' : '/play';
-    case 'cosmetic': return '/shop';
+    case 'cosmetic': case 'shop_tile': return '/shop';
     default: return '/play';
   }
 }
@@ -209,6 +237,29 @@ function placementFields(b = {}, { partial }) {
     const u = String(b.ctaUrl || '').trim();
     if (u && !isHttpUrl(u)) return { error: 'Button link must be an http:// or https:// URL' };
     fields.cta_url = u || null;
+  }
+  for (const [key, col, max, label] of [['headline', 'headline', 60, 'Headline'], ['body', 'body', 125, 'Text']]) {
+    if (b[key] === undefined) continue;
+    const t = String(b[key] || '').trim().replace(/\s+/g, ' ');
+    if (t.length > max) return { error: `${label} must be ${max} characters or fewer` };
+    const bad = compStates.cardTextViolations(t);
+    if (bad.length) return { error: `${label} uses wording that is not allowed (${bad.join(', ')})` };
+    fields[col] = t || null;
+  }
+  if (b.images !== undefined) {
+    const list = (Array.isArray(b.images) ? b.images : []).map((u) => String(u || '').trim()).filter(Boolean);
+    if (list.length > 5) return { error: 'An ad can have at most 5 pictures' };
+    const bad = list.find((u) => !isOurAdImage(u));
+    if (bad) return { error: 'Pictures must be uploaded here (links to other sites are not allowed)' };
+    fields.images = list;
+  }
+  if (b.freqCap !== undefined) {
+    if (b.freqCap === null || b.freqCap === '' || Number(b.freqCap) === 0) fields.freq_cap = null;
+    else {
+      const n = Math.trunc(Number(b.freqCap));
+      if (!(n >= 1 && n <= 50)) return { error: 'Max per player per day must be 1 to 50, or empty for no limit' };
+      fields.freq_cap = n;
+    }
   }
   if ((fields.creative === 'logo_tagline_cta') && !partial && (!fields.cta_text || !fields.cta_url)) return { error: 'A button needs both its text and its link' };
   return { fields };
@@ -405,10 +456,21 @@ function router() {
       fields.updated_at = new Date().toISOString();
       const { data, error } = await supabase.from('sponsor_placements').update(fields).eq('id', cur.id).select().single();
       if (error) throw error;
-      await audit(req, 'sponsor_placement_update', 'sponsor_placements', data.id, fields);
-      res.json({ placement: data, warnings: check.warnings, overlaps: check.overlaps });
+      // The same ad in its other spots gets the same pictures and words.
+      let alsoUpdated = 0;
+      if (req.body?.applyToGroup === true && cur.ad_group) {
+        const look = Object.fromEntries(CREATIVE_COLS.filter((c) => c in fields).map((c) => [c, fields[c]]));
+        if (Object.keys(look).length) {
+          look.updated_at = fields.updated_at;
+          const { data: sib, error: e2 } = await supabase.from('sponsor_placements').update(look).eq('ad_group', cur.ad_group).neq('id', cur.id).select('id');
+          if (e2) throw e2;
+          alsoUpdated = (sib || []).length;
+        }
+      }
+      await audit(req, 'sponsor_placement_update', 'sponsor_placements', data.id, { ...fields, alsoUpdated });
+      res.json({ placement: data, alsoUpdated, warnings: check.warnings, overlaps: check.overlaps });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: friendlyDbError(e) });
     }
   });
 
@@ -446,7 +508,7 @@ function router() {
       const { data, error } = await supabase.from('app_settings').select('key, value').in('key', ['sponsors.enabled', 'lobbyStrip.maxTiles']);
       if (error) throw error;
       const m = Object.fromEntries((data || []).map((x) => [x.key, x.value]));
-      res.json({ enabled: m['sponsors.enabled'] !== false, maxTiles: Number(m['lobbyStrip.maxTiles']) || 6, slots: SLOT_NAMES.map((k) => ({ key: k, label: SLOTS[k].label, name: SLOT_TITLES[k] || k, textOnly: SLOTS[k].creative === 'text', defaultCreative: SLOTS[k].creative })), canEdit: ['super_admin', 'admin'].includes(req.admin.role) });
+      res.json({ enabled: m['sponsors.enabled'] !== false, maxTiles: Number(m['lobbyStrip.maxTiles']) || 3, slots: Object.keys(SLOT_TITLES).filter((k) => SLOTS[k]).map((k) => ({ key: k, label: SLOTS[k].label, name: SLOT_TITLES[k], where: SLOT_WHERE[k] || '', format: SLOTS[k].format, textOnly: SLOTS[k].creative === 'text', defaultCreative: SLOTS[k].creative })), canEdit: ['super_admin', 'admin'].includes(req.admin.role) });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
@@ -633,6 +695,7 @@ function router() {
       const row = {
         sponsor_id: p.sponsor_id, placement: p.placement, target_id: p.target_id, sort_order: p.sort_order, slot: p.slot, targets: p.targets, weight: p.weight,
         creative: p.creative, tagline: p.tagline, cta_text: p.cta_text, cta_url: p.cta_url, remind_contact: p.remind_contact || false,
+        ...(p.headline !== undefined ? { headline: p.headline, body: p.body, images: p.images || [], freq_cap: p.freq_cap } : {}),
         starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), status: 'active', active: true, created_by: req.admin.username,
       };
       row.lifecycle = lifecycle.lifecycleFor(row);
@@ -884,29 +947,70 @@ function router() {
     });
   });
 
+  // Ad pictures: up to 5 per upload, kept in our own bucket. Returns their links
+  // for the editor to put on the ad (they are not live until the ad is saved).
+  r.post('/:id/ad-images', requireEditor, (req, res) => {
+    uploadAdImages.array('images', 5)(req, res, async (err) => {
+      if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Each picture must be 2 MB or smaller' : err.code === 'LIMIT_FILE_COUNT' ? 'At most 5 pictures at a time' : err.message });
+      if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Sponsor not found' });
+      const files = req.files || [];
+      if (!files.length) return res.status(400).json({ error: 'No file uploaded' });
+      const checked = files.map((f) => validateAdImage(f.buffer));
+      const bad = checked.find((c) => !c.ok);
+      if (bad) return res.status(400).json({ error: bad.error });
+      try {
+        const { data: sponsor } = await supabase.from('sponsors').select('id, name').eq('id', req.params.id).maybeSingle();
+        if (!sponsor) return res.status(404).json({ error: 'Sponsor not found' });
+        const urls = [];
+        for (const [i, c] of checked.entries()) {
+          const objectPath = `${sponsor.id}/ads/${Date.now()}-${i}-${crypto.randomBytes(4).toString('hex')}.${c.ext}`;
+          const { error: upErr } = await supabase.storage.from(LOGO_BUCKET).upload(objectPath, c.buffer, { contentType: c.contentType, upsert: false });
+          if (upErr) throw upErr;
+          urls.push(supabase.storage.from(LOGO_BUCKET).getPublicUrl(objectPath).data.publicUrl);
+        }
+        await audit(req, 'sponsor_ad_images_upload', 'sponsors', sponsor.id, { name: sponsor.name, count: urls.length, bytes: checked.reduce((a, c) => a + c.buffer.length, 0) });
+        res.json({ urls });
+      } catch (e) {
+        res.status(500).json({ error: /mime|type/i.test(e.message || '') ? 'JPG pictures need the native ads SQL run first (it lets the storage bucket take JPG).' : e.message });
+      }
+    });
+  });
+
+  // One ad, one or more spots: body.slots (several) or body.slot (one). Each
+  // spot is its own placement (own dates, stats and preview) sharing ad_group.
   r.post('/:id/placements', requireEditor, async (req, res) => {
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Sponsor not found' });
     const body = { ...(req.body || {}) };
     // the old form (placement + targetId) maps onto slots
-    if (!body.slot && body.placement) {
+    if (!body.slot && !body.slots && body.placement) {
       const legacy = { global_strip: 'lobby_strip', hero: 'lobby_strip', competition: 'competition_card', mode: 'match_header_chip' }[body.placement];
       if (!legacy) return res.status(400).json({ error: `placement must be one of ${PLACEMENTS.join(', ')}` });
       body.slot = legacy;
       if (body.placement === 'mode' && !MODES.includes(body.targetId)) return res.status(400).json({ error: `Pick a mode: ${MODES.join(', ')}` });
       body.targets = body.placement === 'mode' ? `mode:${body.targetId}` : body.placement === 'competition' ? `competition:${body.targetId}` : 'all';
     }
-    const { fields, error: invalid } = placementFields(body, { partial: false });
-    if (invalid) return res.status(400).json({ error: invalid });
+    const slots = [...new Set(Array.isArray(body.slots) ? body.slots : [body.slot])].filter(Boolean);
+    if (!slots.length) return res.status(400).json({ error: 'Tick at least one place for the ad to show' });
+    const rows = [];
+    for (const slot of slots) {
+      const { fields, error: invalid } = placementFields({ ...body, slot }, { partial: false });
+      if (invalid) return res.status(400).json({ error: invalid });
+      rows.push({ ...fields, sponsor_id: req.params.id, placement: LEGACY_FOR[fields.slot] || 'global_strip', target_id: null, sort_order: Math.trunc(Number(body.sortOrder) || 0), active: fields.status === 'active', created_by: req.admin.email || req.admin.username });
+    }
     try {
-      const row = { ...fields, sponsor_id: req.params.id, placement: LEGACY_FOR[fields.slot] || 'global_strip', target_id: null, sort_order: Math.trunc(Number(body.sortOrder) || 0), active: fields.status === 'active', created_by: req.admin.email || req.admin.username };
-      const check = await overlapCheck(row, null);
-      if (check.blocking) return res.status(409).json({ error: check.blocking, overlaps: check.overlaps });
-      const { data, error } = await supabase.from('sponsor_placements').insert(row).select().single();
+      const warnings = [];
+      for (const row of rows) {
+        const check = await overlapCheck(row, null);
+        if (check.blocking) return res.status(409).json({ error: `${SLOT_TITLES[row.slot] || row.slot}: ${check.blocking}`, overlaps: check.overlaps });
+        warnings.push(...check.warnings.map((w) => `${SLOT_TITLES[row.slot] || row.slot}: ${w}`));
+      }
+      if (rows.length > 1) { const group = crypto.randomUUID(); rows.forEach((r2) => { r2.ad_group = group; }); }
+      const { data, error } = await supabase.from('sponsor_placements').insert(rows).select();
       if (error) throw error;
-      await audit(req, 'sponsor_placement_add', 'sponsor_placements', data.id, { slot: row.slot, targets: row.targets, starts_at: row.starts_at, ends_at: row.ends_at, status: row.status });
-      res.json({ placement: data, warnings: check.warnings, overlaps: check.overlaps });
+      for (const d of data) await audit(req, 'sponsor_placement_add', 'sponsor_placements', d.id, { slot: d.slot, targets: d.targets, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status, adGroup: d.ad_group || null });
+      res.json({ placement: data[0], placements: data, warnings });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: friendlyDbError(e) });
     }
   });
 

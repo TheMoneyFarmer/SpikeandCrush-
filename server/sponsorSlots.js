@@ -19,17 +19,21 @@ const rateLimit = require('express-rate-limit');
 const { visitorIp } = require('./originLock'); // the real visitor, not Cloudflare's edge address
 const { effectiveTier } = require('./listings');
 
+// format: how the ad is drawn (client/js/ad-render.js). Every ad carries one
+// small "Sponsored" line under the advertiser's name, as feed ads do.
 const SLOTS = {
-  lobby_strip: { label: 'Sponsored', creative: 'logo_tagline', multi: true },
-  competition_card: { label: 'Presented by', creative: 'logo_tagline_cta' },
-  prematch: { label: 'Presented by', creative: 'logo_tagline', lead: 'This match is presented by' },
-  match_header_chip: { label: 'Presented by', creative: 'logo' },
-  spike_strip_tag: { label: 'Presented by', creative: 'text' },
-  result_screen: { label: 'Sponsored', creative: 'logo_tagline_cta' },
-  leaderboard_header: { label: 'Presented by', creative: 'logo' },
-  event_banner: { label: 'Presented by', creative: 'logo_tagline_cta' },
-  email_footer: { label: 'Presented by', creative: 'text' },
-  cosmetic: { label: 'Sponsored', creative: 'logo' },
+  lobby_strip: { label: 'Sponsored', creative: 'logo_tagline', format: 'card', multi: true },
+  competition_card: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'byline' },
+  comp_grid_card: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'card' },
+  prematch: { label: 'Sponsored', creative: 'logo_tagline', format: 'feature' },
+  match_header_chip: { label: 'Sponsored', creative: 'logo', format: 'chip' },
+  spike_strip_tag: { label: 'Sponsored', creative: 'text', format: 'tag' },
+  result_screen: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'card' },
+  leaderboard_header: { label: 'Sponsored', creative: 'logo', format: 'row' },
+  event_banner: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'feature' },
+  shop_tile: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'card' },
+  email_footer: { label: 'Sponsored', creative: 'text', format: 'text' },
+  cosmetic: { label: 'Sponsored', creative: 'logo', format: 'byline' },
 };
 const SLOT_NAMES = Object.keys(SLOTS);
 const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|embedly|quora link preview|whatsapp|telegrambot|discordbot|preview|curl|wget|python-requests|headless/i;
@@ -69,12 +73,12 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     return value;
   }
 
-  // How many lobby strip tiles show at once (admin: Sponsors page). 1 to 12.
-  let tilesCache = { at: 0, value: 6 };
+  // How many lobby feed cards show at once (admin: Ads and sponsors page). 1 to 12.
+  let tilesCache = { at: 0, value: 3 };
   async function maxTiles() {
     if (Date.now() - tilesCache.at < 10000) return tilesCache.value;
-    let value = 6;
-    try { const v = Number(await db.getAppSetting('lobbyStrip.maxTiles')); if (Number.isFinite(v) && v >= 1) value = Math.min(12, Math.trunc(v)); } catch (e) { value = 6; }
+    let value = 3;
+    try { const v = Number(await db.getAppSetting('lobbyStrip.maxTiles')); if (Number.isFinite(v) && v >= 1) value = Math.min(12, Math.trunc(v)); } catch (e) { value = 3; }
     tilesCache = { at: Date.now(), value };
     return value;
   }
@@ -118,22 +122,35 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     return row.status === 'active' && inWindow(row.starts_at, row.ends_at, now) && s && s.status === 'active' && inWindow(s.starts_at, s.ends_at, now);
   }
 
+  // Ad pictures: our own storage only, at most 5.
+  function safeImages(list) {
+    return (Array.isArray(list) ? list : []).map((u) => safeLogo(typeof u === 'string' ? u : u && u.url)).filter(Boolean).slice(0, 5);
+  }
+
   function publicPayload(row) {
     const def = SLOTS[row.slot];
     const s = row.sponsor;
     const creative = def.creative === 'text' ? 'text' : row.creative || def.creative;
+    const tagline = row.tagline || s.tagline || null;
+    const ctaText = row.cta_text ? String(row.cta_text).slice(0, 24) : null;
     return {
       placementId: row.id,
       slot: row.slot,
+      format: def.format,
       label: def.label,
       lead: def.lead || null,
       sponsor: {
         name: s.name,
         logoUrl: creative === 'text' ? null : safeLogo(s.logo_url),
         logoDarkUrl: creative === 'text' ? null : safeLogo(s.logo_dark_url),
-        tagline: creative === 'logo' || creative === 'text' ? null : row.tagline || s.tagline || null,
+        tagline: creative === 'logo' || creative === 'text' ? null : tagline,
       },
-      cta: creative === 'logo_tagline_cta' && row.cta_text ? { text: String(row.cta_text).slice(0, 24) } : null,
+      headline: row.headline || tagline || null,
+      body: row.body || null,
+      images: def.format === 'chip' || def.format === 'tag' || def.format === 'text' ? [] : safeImages(row.images),
+      // Big ads always have a button; small ones only when one was set.
+      cta: ctaText ? { text: ctaText } : (['card', 'feature', 'row'].includes(def.format) ? { text: 'Learn more' } : null),
+      freqCap: Number(row.freq_cap) > 0 ? Number(row.freq_cap) : null,
       href: `/go/${row.id}`,
     };
   }
@@ -189,10 +206,15 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     return {
       placementId: `listing-${row.id}`,
       slot,
+      format: SLOTS[slot].format,
       label: 'Featured competition',
       lead: null,
+      headline: slot === 'result_screen' && money ? null : row.title,
+      body: null,
+      images: [],
+      freqCap: null,
       sponsor: { name: o.name || row.title, logoUrl: safeLogo(o.logo_url), logoDarkUrl: safeLogo(o.logo_dark_url), tagline: slot === 'result_screen' && money ? null : row.title },
-      cta: slot === 'result_screen' ? { text: 'See competition' } : null,
+      cta: { text: 'See competition' },
       href: `/competitions/listing/${row.slug}`,
       internal: true,
     };
@@ -390,7 +412,7 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     return r;
   }
 
-  return { SLOTS, SLOT_NAMES, resolve, sponsorNameFor, previewToken, verifyPreview, countImpressions, flush, recordEntry, outboundUrl, isBot, router, _bump: bump, _pending: pending, _clearCache: () => { placementCache = new Map(); featuredCache = { at: 0, rows: [] }; enabledCache = { at: 0, value: true }; tilesCache = { at: 0, value: 6 }; } };
+  return { SLOTS, SLOT_NAMES, resolve, sponsorNameFor, previewToken, verifyPreview, countImpressions, flush, recordEntry, outboundUrl, isBot, router, _bump: bump, _pending: pending, _clearCache: () => { placementCache = new Map(); featuredCache = { at: 0, rows: [] }; enabledCache = { at: 0, value: true }; tilesCache = { at: 0, value: 3 }; } };
 }
 
 module.exports = { createSponsorSlots, signPreview, SLOTS, SLOT_NAMES, BOT_UA };

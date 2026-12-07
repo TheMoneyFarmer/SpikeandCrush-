@@ -100,15 +100,15 @@
 
   // ---- 4. sponsors -------------------------------------------------------------------
 
-  // The strip is the lobby_strip sponsor slot (js/sponsor-slots.js): the
-  // server picks the sponsors; the section shows only when there are some.
+  // The lobby feed is the lobby_strip ad slot (js/sponsor-slots.js): the
+  // server picks the ads; the section shows only when there are some.
   let sponsorsScanned = false;
   function renderSponsors() {
     const wrap = $('lbSponsors');
     if (sponsorsScanned) return;
     sponsorsScanned = true;
     if (!wrap || !window.TW || !TW.SponsorSlots) return;
-    TW.SponsorSlots.scan(wrap).then(() => wrap.classList.toggle('hidden', $('lbSponsorLogos').hidden));
+    TW.SponsorSlots.scan(wrap); // the section hides itself when no ad is scheduled (data-ad-host)
   }
 
   // ---- 5a. player card + mobile profile row --------------------------------------------

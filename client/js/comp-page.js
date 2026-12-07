@@ -120,7 +120,8 @@
     const count = (showOurs ? state.ours.length : 0) + list.length;
     $('cpCount').textContent = `${count} ${count === 1 ? 'competition' : 'competitions'}`;
     $('cpOursWrap').hidden = !showOurs;
-    $('cpOurs').innerHTML = state.ours.map(ourCard).join('');
+    // One ad card sits in the grid like another competition (comp_grid_card).
+    $('cpOurs').innerHTML = state.ours.map(ourCard).join('') + '<div class="cp-ad" data-slot="comp_grid_card" data-target="competitions" hidden></div>';
     $('cpListWrap').hidden = state.tab === 'ours';
     $('cpListHead').textContent = state.tab === 'all' ? 'Partner competitions' : TAB_NAMES[state.tab];
     $('cpList').innerHTML = list.length ? list.map(listingRow).join('') : `<div class="cp-empty">Nothing listed here yet. <a href="/sponsor">Partner with us</a> to list a competition.</div>`;

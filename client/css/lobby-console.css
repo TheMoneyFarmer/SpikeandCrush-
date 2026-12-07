@@ -8,7 +8,7 @@
 .lb-label, .lb-h, .lb-btn, .lb-stat-label, .lb-stat-value, .lb-tile-value, .lb-hero-num,
 .lb-mode-name, .lb-mode-dur, .lb-see-all, .lb-live, .lb-soon, .lb-coins, .tw-tier-badge,
 .lb-comp-title, .lb-board-head, .lb-board-rank, .lb-board-score, .lb-pod-score, .lb-pod-step,
-.lb-handle, .lb-mp-handle, .lb-sponsor-name, .lb-coin-amt, .lb-coin-unit, .lb-hero-title {
+.lb-handle, .lb-mp-handle, .lb-coin-amt, .lb-coin-unit, .lb-hero-title {
   font-family: var(--c-font) !important;
   text-transform: none !important;
   letter-spacing: 0 !important;
@@ -113,8 +113,6 @@
   .lb-feed-row { border-bottom: 1px solid var(--c-hair); }
   .lb-feed-ic { border-radius: 8px; background: var(--c-card); }
 
-  .lb-sponsors { background: var(--c-elev); border: 0; border-radius: 8px; }
-  .lb-sponsor { background: var(--c-card); border: 0; }
 }
 
 @media (min-width: 1024px) and (max-width: 1279px) {

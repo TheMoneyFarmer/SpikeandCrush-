@@ -128,14 +128,7 @@ body.lb-page {
 .lb-stats-empty .tw-icon { color: var(--gold); flex-shrink: 0; }
 .lb-stats .lb-error { grid-column: 1 / -1; flex-direction: row; padding: 12px; }
 
-/* ---- 4. sponsors ---- */
-.lb-sponsors { display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-radius: var(--r-tile); background: var(--panel-3); border: 1px solid var(--line); min-width: 0; }
-.lb-sponsor-logos { display: flex; gap: 12px; flex: 1; min-width: 0; overflow: hidden; }
-.lb-sponsor { display: inline-flex; align-items: center; justify-content: center; height: 48px; min-width: 110px; padding: 0 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); text-decoration: none; }
-.lb-sponsor-img { height: 30px; max-width: 120px; object-fit: contain; filter: grayscale(80%); opacity: 0.85; transition: filter var(--ease), opacity var(--ease); }
-.lb-sponsor:hover .lb-sponsor-img, .lb-sponsor:focus-visible .lb-sponsor-img { filter: none; opacity: 1; }
-.lb-sponsor-name { font: 700 15px var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; filter: none; white-space: nowrap; }
-.lb-sponsor-cta { flex-shrink: 0; }
+/* ---- 4. ads: native feed cards, styled by css/ads.css ---- */
 
 /* ---- 5. main row ---- */
 .lb-main { display: grid; grid-template-columns: 320px minmax(0, 1fr) clamp(340px, 27vw, 400px); gap: var(--gap); align-items: start; }
@@ -271,14 +264,6 @@ body.lb-page {
 @media (max-width: 1023px) {
   body.lb-page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   #twNav, .lb-brand-id, .lb-player, .lb-bottom, .lb-modes { display: none; }
-  /* sponsor strip: one compact row that scrolls sideways, never wraps */
-  .lb-sponsors { padding: 6px 10px; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-  .lb-sponsors::-webkit-scrollbar { display: none; }
-  .lb-sponsors .lb-sponsor-cta { display: none; } /* the footer keeps "Sponsor a game" */
-  .lb-sponsors .lb-sponsor-logos { flex: 1 1 auto; min-width: 0; }
-  .lb-sponsors .spx-tile { height: 44px; padding: 0 12px; max-width: none; }
-  .lb-sponsors .spx-tile .spx-tagline { display: none; } /* logos only on phones, so two or three fit */
-  .lb-sponsors .spx-logo { height: 22px; max-width: 150px; }
   #lbMain { gap: 12px; }
   .lb-ticker { height: 28px; margin-top: 8px; }
   .lb-ticker-track, .lb-ticker-track.is-scrolling { animation: none; padding-left: 4px; width: 100%; }

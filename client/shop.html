@@ -64,7 +64,7 @@
   .low-balance-prompt { border-radius: 12px; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 </style>
   <link rel="stylesheet" href="/css/console.css" />
-  <link rel="stylesheet" href="/css/sponsor-slots.css" />
+  <link rel="stylesheet" href="/css/ads.css" />
 <script src="/js/analytics.js" defer></script>
 </head>
 <body data-page="shop">
@@ -173,7 +173,8 @@
         grid.innerHTML = '<div class="text-secondary">Nothing here yet.</div>';
         return;
       }
-      grid.innerHTML = items.map((item) => itemCard(item, catalogData.ownedItemIds, catalogData.equipped)).join('');
+      grid.innerHTML = items.map((item) => itemCard(item, catalogData.ownedItemIds, catalogData.equipped)).join('')
+        + '<div class="shop-ad" data-slot="shop_tile" data-target="shop" hidden></div>';
       if (window.TW && TW.SponsorSlots) TW.SponsorSlots.scan(grid);
 
       grid.querySelectorAll('[data-buy]').forEach((btn) => {
@@ -284,6 +285,7 @@
       <p class="legal-text">© 2026 Spike &amp; Crush</p>
     </div>
   </footer>
+  <script src="/js/ad-render.js"></script>
   <script src="/js/sponsor-slots.js"></script>
   <script src="js/support-widget.js"></script>
   <script src="/js/orientation.js"></script>

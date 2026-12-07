@@ -266,6 +266,9 @@ app.use((req, res, next) => {
 app.get('/js/time-ago.js', (req, res) => res.sendFile(path.join(__dirname, '..', 'client', 'js', 'time-ago.js')));
 app.get('/js/support-markdown.js', (req, res) => res.sendFile(path.join(__dirname, '..', 'client', 'js', 'support-markdown.js')));
 app.get('/js/form-state.js', (req, res) => res.sendFile(path.join(__dirname, '..', 'client', 'js', 'form-state.js')));
+// The site's own ad renderer and styles, for the Sponsors editor's live preview.
+app.get('/js/ad-render.js', (req, res) => res.sendFile(path.join(__dirname, '..', 'client', 'js', 'ad-render.js')));
+app.get('/css/ads.css', (req, res) => res.sendFile(path.join(__dirname, '..', 'client', 'css', 'ads.css')));
 
 // Static files: ONLY the browser assets and the top-level .html pages. This
 // used to be express.static(__dirname), which served the server's own source

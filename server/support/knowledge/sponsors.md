@@ -2,7 +2,7 @@
 slug: sponsors
 title: "Sponsors: \"Sponsored\", \"Presented by\" and \"Hosted by\" partner competitions"
 category: competitions
-tags: ["sponsor", "sponsored", "presented by", "hosted by", "hosted by another company", "my email", "my username", "personal data", "share my data", "partner competition", "compete on", "other site", "partner", "advert", "ad", "logo", "privacy", "advertise", "partnership", "business"]
+tags: ["sponsor", "hide ad", "ads", "sponsored", "presented by", "hosted by", "hosted by another company", "my email", "my username", "personal data", "share my data", "partner competition", "compete on", "other site", "partner", "advert", "ad", "logo", "privacy", "advertise", "partnership", "business"]
 source: code
 needs_review: false
 ---
@@ -13,8 +13,9 @@ Spike & Crush is supported by sponsors.
 
 **Do sponsors get my details? No.** Sponsors never receive a player's username, email, account, IP address or any personal data. They only get totals, such as how many times a placement was shown or clicked.
 
-- Anything a sponsor pays for is labelled **Sponsored** or **Presented by**.
-- Sponsors never change prices, charts, results, rankings or rules. During a match a sponsor can only appear as a small "Presented by" chip next to the mode name on wide screens and a short text tag at the end of the spike strip. Never on the chart, the price scale, the order ticket, the Modify panel or the card tray, and never as a pop-up.
+- Every ad shows the advertiser's name with a small **Sponsored** line under it, like ads on Facebook or Instagram. Ads look like the site's own cards: in the lobby, among the competitions, as one row in leaderboards, after a match, while players wait for a match, and in the shop.
+- Any ad can be hidden: tap the three dots on it and choose "Hide this ad" (it stays hidden on that device for 30 days).
+- Sponsors never change prices, charts, results, rankings or rules. During a match a sponsor can only appear as a small "Sponsored" chip next to the mode name on wide screens and a short text tag at the end of the spike strip. Never on the chart, the price scale, the order ticket, the Modify panel or the card tray, and never as a pop-up.
 - **Hosted by** means another company (a partner) runs that competition on its own site, not on Spike & Crush. The partner sets the prize and the rules. The "Compete on" button opens the partner's site in a new tab; players sign up and trade there, under the partner's terms.
 - Links to sponsors carry a tag saying the visit came from Spike & Crush, with nothing about the player.
 - A sponsor showing a broker or prop firm is not advice to trade with real money.

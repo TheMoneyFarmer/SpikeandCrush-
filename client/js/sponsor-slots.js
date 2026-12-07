@@ -3,7 +3,7 @@
 // Sponsor slots on the page: any element with data-slot="<slot>" (and an
 // optional data-target) gets the placement the server chose, or collapses to
 // nothing. The server decides what shows; this file only renders it, labels
-// it ("Presented by" / "Sponsored"), and reports an impression once the slot
+// it (js/ad-render.js draws every ad shape), and reports an impression once the slot
 // has been at least half visible for a full second. Clicks go through /go/:id.
 //
 // Never placed over the chart, price scale, order ticket, Modify panel, card
@@ -18,10 +18,6 @@
     add(id) { try { sessionStorage.setItem(`sc_seen_${id}`, '1'); } catch (e) { /* private mode: page-view dedupe only */ } },
   };
   let flushTimer = null;
-  // /go/ links carry the page that showed them (?p=/path), for click attribution.
-  const withPage = (href) => (/^\/go\//.test(String(href || '')) ? `${href}${String(href).includes('?') ? '&' : '?'}p=${encodeURIComponent(location.pathname)}` : href);
-
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const keyOf = (el) => `${el.dataset.slot}:${el.dataset.target || ''}`;
   // Admin preview: the signed token from the link is kept for this browser tab,
   // so it follows the admin from the lobby into a match and its result screen.
@@ -52,46 +48,47 @@
     };
     if (document.body) showBadge(); else addEventListener('DOMContentLoaded', showBadge);
   }
-  const dark = () => document.documentElement.getAttribute('data-theme') !== 'light';
+  // Per-player daily cap (set per ad in the admin): impressions counted on
+  // this browser today. Over the cap, the ad steps aside for the day.
+  const capKey = (id) => `sc_adcap_${new Date().toISOString().slice(0, 10)}_${id}`;
+  const shownToday = (id) => { try { return Number(localStorage.getItem(capKey(id))) || 0; } catch (e) { return 0; } };
+  const countShown = (id) => { try { localStorage.setItem(capKey(id), String(shownToday(id) + 1)); } catch (e) { /* private mode: no cap */ } };
+  const R = () => TW.AdRender;
+  const usable = (p) => !(R() && R().isHidden(p.placementId)) && !(p.freqCap && shownToday(p.placementId) >= p.freqCap && !preview);
 
-  function logo(p, cls) {
-    const src = (dark() && p.sponsor.logoDarkUrl) || p.sponsor.logoUrl;
-    return src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(p.sponsor.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="${cls} spx-name">${esc(p.sponsor.name)}</span>`;
+  // An ad spot can sit inside a host element (a table row, a grid cell)
+  // marked data-ad-host: the host hides with the spot, so no gap is left.
+  function setHidden(el, hidden) {
+    el.hidden = hidden;
+    const host = el.closest('[data-ad-host]');
+    if (host && host !== el) host.hidden = hidden;
   }
 
-  // One renderer per slot, all inside fixed boxes (css/sponsor-slots.css).
-  function html(p, el) {
-    // Featured partner listings link to our own listing page (same tab); sponsors go out through /go/.
-    const link = (inner, cls = '') => (p.internal
-      ? `<a class="spx-link ${cls}" href="${esc(withPage(p.href))}" data-placement="${esc(p.placementId)}" title="${esc(p.label)}">${inner}</a>`
-      : `<a class="spx-link ${cls}" href="${esc(withPage(p.href))}" target="_blank" rel="noopener sponsored" data-placement="${esc(p.placementId)}">${inner}</a>`);
-    switch (p.slot) {
-      case 'match_header_chip':
-        return link(`<span class="spx-label">${esc(p.label)}</span>${logo(p, 'spx-logo')}`, 'spx-chip');
-      case 'spike_strip_tag':
-        return link(`<span class="spx-label">Spike alerts presented by</span> <b>${esc(p.sponsor.name)}</b>`, 'spx-tag');
-      case 'email_footer':
-        return '';
-      case 'prematch':
-        return `<div class="spx-pre"><span class="spx-label">${esc(p.lead || p.label)}</span>${link(logo(p, 'spx-logo'))}${p.sponsor.tagline ? `<span class="spx-tagline">${esc(p.sponsor.tagline)}</span>` : ''}</div>`;
-      case 'lobby_strip':
-        return link(`${logo(p, 'spx-logo')}${p.sponsor.tagline ? `<span class="spx-tagline">${esc(p.sponsor.tagline)}</span>` : ''}`, 'spx-tile');
-      default: // competition_card, result_screen, leaderboard_header, event_banner
-        return `<div class="spx-row"><span class="spx-label">${esc(p.label)}</span>${link(logo(p, 'spx-logo'))}${p.sponsor.tagline && el.dataset.variant !== 'line' ? `<span class="spx-tagline">${esc(p.sponsor.tagline)}</span>` : ''}${p.cta && el.dataset.variant !== 'line' ? link(esc(p.cta.text), 'spx-cta') : ''}</div>`;
-    }
-  }
-
-  function paint(el, list) {
-    if (!list || !list.length) {
-      el.hidden = true; // collapses: no gap where there is no sponsor
+  function paint(el, all) {
+    const list = (all || []).filter(usable);
+    if (!list.length || !R()) {
+      setHidden(el, true); // collapses: no gap where there is no ad
       el.innerHTML = '';
       return;
     }
-    el.hidden = false;
-    el.innerHTML = el.dataset.slot === 'lobby_strip'
-      ? `<span class="spx-label spx-strip-label">Sponsored</span><div class="spx-strip">${list.map((p) => html(p, el)).join('')}</div>`
-      : html(list[0], el);
-    el.dataset.placements = list.map((p) => p.placementId).join(',');
+    const multi = el.dataset.slot === 'lobby_strip';
+    const shown = multi ? list : list.slice(0, 1);
+    const one = (p) => R().html(p, { page: location.pathname });
+    // The lobby feed: one ad shows as the wide feature card, 2 or more as cards
+    // side by side (3 to a row).
+    if (multi && shown.length === 1) el.innerHTML = one({ ...shown[0], format: 'feature' });
+    else el.innerHTML = multi ? `<div class="adx-feed" style="--adx-cols:${Math.min(3, shown.length)}">${shown.map(one).join('')}</div>` : one(shown[0]);
+    if (!el.innerHTML.trim()) { setHidden(el, true); return; }
+    setHidden(el, false);
+    el.dataset.placements = shown.map((p) => p.placementId).join(',');
+    R().wire(el, {
+      onHide: (id) => {
+        const k = keyOf(el);
+        cache.set(k, (cache.get(k) || []).filter((p) => p.placementId !== id));
+        paint(el, cache.get(k));
+        if (el.hidden && el.dataset.slot === 'lobby_strip') el.dispatchEvent(new CustomEvent('adx:empty', { bubbles: true }));
+      },
+    });
     observe(el);
   }
 
@@ -116,6 +113,7 @@
     for (const id of String(el.dataset.placements || '').split(',').filter(Boolean)) {
       if (counted.has(id)) continue; // once per visit; the server also dedupes per viewer for 30 minutes
       counted.add(id);
+      if (!/^listing-/.test(id)) countShown(id);
       seenQueue.add(id);
     }
     if (!flushTimer) flushTimer = setTimeout(flushSeen, 4000);

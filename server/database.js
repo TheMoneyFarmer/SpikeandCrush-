@@ -2609,20 +2609,31 @@ async function lastWaitlistSend(templateKey) {
 
 // ---- sponsor slots: placements, stats, report tokens -------------------------
 
-const PLACEMENT_SELECT = 'id, sponsor_id, slot, targets, weight, starts_at, ends_at, status, creative, tagline, cta_text, cta_url, sponsor:sponsors!inner(id, name, slug, tagline, logo_url, logo_dark_url, link_url, status, starts_at, ends_at, utm_source, utm_medium, utm_campaign)';
+const PLACEMENT_SELECT_OLD = 'id, sponsor_id, slot, targets, weight, starts_at, ends_at, status, creative, tagline, cta_text, cta_url, sponsor:sponsors!inner(id, name, slug, tagline, logo_url, logo_dark_url, link_url, status, starts_at, ends_at, utm_source, utm_medium, utm_campaign)';
+// Native ads (20261207120000_native_ads.sql) add the picture/headline/text
+// columns. Until that SQL has run the old columns are read, so ads keep showing.
+const PLACEMENT_SELECT = PLACEMENT_SELECT_OLD.replace('cta_url,', 'cta_url, headline, body, images, freq_cap, ad_group,');
+let placementSelect = PLACEMENT_SELECT;
+const missingColumn = (e) => /column .* does not exist|headline|freq_cap|ad_group|42703/.test(`${e && e.code} ${e && e.message}`);
+
+async function selectPlacements(build) {
+  let { data, error } = await build(placementSelect);
+  if (error && placementSelect !== PLACEMENT_SELECT_OLD && missingColumn(error)) {
+    placementSelect = PLACEMENT_SELECT_OLD;
+    ({ data, error } = await build(placementSelect));
+  }
+  if (error) throw error;
+  return data;
+}
 
 async function listLivePlacements(slot) {
   assertConfigured();
-  const { data, error } = await supabase.from('sponsor_placements').select(PLACEMENT_SELECT).eq('slot', slot).eq('status', 'active');
-  if (error) throw error;
-  return data || [];
+  return (await selectPlacements((sel) => supabase.from('sponsor_placements').select(sel).eq('slot', slot).eq('status', 'active'))) || [];
 }
 
 async function getPlacementWithSponsor(id) {
   assertConfigured();
-  const { data, error } = await supabase.from('sponsor_placements').select(PLACEMENT_SELECT).eq('id', id).maybeSingle();
-  if (error) throw error;
-  return data;
+  return selectPlacements((sel) => supabase.from('sponsor_placements').select(sel).eq('id', id).maybeSingle());
 }
 
 async function bumpSponsorStats({ placementId, day, impressions = 0, unique = 0, clicks = 0, entries = 0, outbound = 0 }) {
