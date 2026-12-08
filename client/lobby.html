@@ -85,6 +85,11 @@
 
     <ul class="vs-fighters" id="fighterRow" aria-label="Traders in this lobby"></ul>
 
+    <!-- Sponsors while players wait: the "prematch" spot as a moving ribbon
+         (the 5-second countdown shows the same sponsors as logos). Filled once
+         the match mode is known, so mode-targeted sponsors show. -->
+    <div class="vs-spons" id="wrSponsor" data-layout="ribbon" hidden></div>
+
     <section class="vs-dock" aria-label="Your opening hand">
       <div class="vs-hand-copy">
         <div class="vs-hand-title">Your opening hand</div>
@@ -198,6 +203,16 @@
       handKey = key;
       box.innerHTML = defs.length ? defs.map((d) => TW.Sabotage.cardHtml(d)).join('') : '<div class="vs-lbl">Cards are dealt when the match starts.</div>';
       box.querySelectorAll('.sc-card').forEach((el) => TW.Sabotage.makeSpinnable(el, {}));
+    }
+
+    // Sponsor ribbon under the seats, filled once per lobby (same sponsors as
+    // the countdown, so one fetch serves both).
+    function fillWaitingSponsors(state) {
+      const el = document.getElementById('wrSponsor');
+      if (!el || el.dataset.slot || state.status !== 'waiting' || !(window.TW && TW.SponsorSlots)) return;
+      el.dataset.slot = 'prematch';
+      el.dataset.target = `mode:${state.mode}`;
+      TW.SponsorSlots.renderInto(el);
     }
 
     // The 5-second countdown doubles as the rules screen.
@@ -316,6 +331,7 @@
         state.mode === 'private' ? '🪙 1 coin (host only) · free for friends' : state.entryCoins > 0 ? `🪙 ${state.entryCoins} coins` : 'Free';
       renderPlayers(state);
       renderHand(state);
+      fillWaitingSponsors(state);
       updateLobbyTimer(state);
       updateStartNowButton(state);
 

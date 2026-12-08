@@ -147,7 +147,7 @@ function sponsorFields(body, { partial }) {
 
 const SLOT_TITLES = {
   landing_partners: 'Landing page', event_banner: 'Lobby top', lobby_strip: 'Lobby ribbon', comp_grid_card: 'Competitions page',
-  leaderboard_header: 'Leaderboards', result_screen: 'Match result', prematch: 'Match countdown',
+  leaderboard_header: 'Leaderboards', result_screen: 'Match result', prematch: 'Waiting room + countdown',
   shop_tile: 'Shop', competition_card: 'Competition line', cosmetic: 'Shop item line',
   match_header_chip: 'Match header', spike_strip_tag: 'Spike alert', email_footer: 'Emails',
 };
@@ -155,7 +155,7 @@ const SLOT_TITLES = {
 const SLOT_WHERE = {
   landing_partners: 'logo ribbon at the bottom of the landing page', event_banner: 'banner at the top of the lobby; ribbon in the Discover panel',
   lobby_strip: 'logo ribbon under the stats in the lobby', comp_grid_card: 'logo ribbon on the competitions page',
-  leaderboard_header: 'slim ribbon inside leaderboards', result_screen: 'slim ribbon after each match', prematch: 'logos on the match countdown',
+  leaderboard_header: 'slim ribbon inside leaderboards', result_screen: 'slim ribbon after each match', prematch: 'moving ribbon while players wait for rivals, then logos on the 5-second countdown',
   shop_tile: 'logo ribbon in the shop', competition_card: '"Sponsored by" line on competitions',
   cosmetic: '"Sponsored by" line on shop items', match_header_chip: 'small pill in the match header (computers)',
   spike_strip_tag: '"Spike incoming" alert line (computers)', email_footer: '"Presented by" line in competition emails',

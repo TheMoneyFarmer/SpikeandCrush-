@@ -124,8 +124,13 @@ body[data-page="lobby"] { background: radial-gradient(70% 55% at 50% 30%, color-
 .cd-rule b { font-weight: 600; font-size: 15px; }
 .cd-tip { margin-top: 14px; font-size: 13px; color: var(--c-body); }
 
+/* Sponsor ribbon under the seats; its row exists only while it has sponsors. */
+.vs-spons { grid-area: spons; min-width: 0; }
+.vs-wrap:has(> .vs-spons:not([hidden])) { grid-template-areas: "top top" "head chat" "fighters chat" "spons chat" "dock dock"; }
+
 @media (max-width: 1100px) {
   .vs-wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "head" "fighters" "dock" "chat"; }
+  .vs-wrap:has(> .vs-spons:not([hidden])) { grid-template-areas: "top" "head" "fighters" "spons" "dock" "chat"; }
   .vs-dock { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .vs-hand-copy { align-items: center; text-align: center; }
 }

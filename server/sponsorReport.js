@@ -11,7 +11,7 @@ const rateLimit = require('express-rate-limit');
 const { visitorIp } = require('./originLock'); // the real visitor, not Cloudflare's edge address
 
 const SLOT_LABELS = {
-  lobby_strip: 'Lobby strip', competition_card: 'Competition card', prematch: 'Before the match', match_header_chip: 'Match header',
+  lobby_strip: 'Lobby strip', competition_card: 'Competition card', prematch: 'Waiting room and countdown', match_header_chip: 'Match header',
   spike_strip_tag: 'Spike alert strip', result_screen: 'Result screen', leaderboard_header: 'Leaderboard', event_banner: 'Event banner',
   email_footer: 'Email footer', cosmetic: 'Cosmetic item', landing_partners: 'Landing page', comp_grid_card: 'Competitions page', shop_tile: 'Shop',
 };
