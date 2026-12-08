@@ -78,7 +78,7 @@
 .adx-brand-av { position: relative; width: 60px !important; height: 60px !important; box-shadow: 0 0 0 3px rgba(255,255,255,.14), 0 10px 24px rgba(0,0,0,.45) !important; transition: transform 300ms cubic-bezier(.2,.7,.2,1); }
 .adx-banner:hover .adx-brand-av { transform: scale(1.06); }
 
-.adx-in { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 14px 8px 14px 18px; position: relative; }
+.adx-in { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 14px 18px; position: relative; }
 .adx-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .adx-banner .adx-who { flex-direction: column; gap: 1px; }
 .adx-banner .adx-label { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
@@ -102,22 +102,22 @@
   .adx-banner > .adx-media { flex: none; min-height: 0; aspect-ratio: 16 / 5; border-right: 0; border-bottom: 1px solid var(--adx-hair); }
   .adx-short > .adx-media { aspect-ratio: 16 / 4.5; }
   .adx-glow { width: 100%; height: 100%; top: 0; transform: none; }
-  .adx-in { flex-wrap: wrap; padding: 12px 6px 14px 14px; }
-  .adx-in .adx-btn { order: 3; flex: 1 0 100%; margin-right: 8px; }
+  .adx-in { flex-wrap: wrap; padding: 12px 14px 14px; }
+  .adx-in .adx-btn { order: 3; flex: 1 0 100%; }
 }
 @media (max-width: 640px) {
   .adx-banner { flex-direction: column; }
   .adx-banner > .adx-media { flex: none; min-height: 0; aspect-ratio: 16 / 5; border-right: 0; border-bottom: 1px solid var(--adx-hair); }
   .adx-short > .adx-media { aspect-ratio: 16 / 4.5; }
   .adx-glow { width: 100%; height: 100%; top: 0; transform: none; }
-  .adx-in { flex-wrap: wrap; padding: 12px 6px 14px 14px; }
-  .adx-in .adx-btn { order: 3; flex: 1 0 100%; margin-right: 8px; }
+  .adx-in { flex-wrap: wrap; padding: 12px 14px 14px; }
+  .adx-in .adx-btn { order: 3; flex: 1 0 100%; }
 }
 .adx-as-phone .adx-banner { flex-direction: column; }
 .adx-as-phone .adx-banner > .adx-media { flex: none; min-height: 0; aspect-ratio: 16 / 5; border-right: 0; }
 .adx-as-phone .adx-short > .adx-media { aspect-ratio: 16 / 4.5; }
 .adx-as-phone .adx-in { flex-wrap: wrap; }
-.adx-as-phone .adx-in .adx-btn { order: 3; flex: 1 0 100%; margin-right: 8px; }
+.adx-as-phone .adx-in .adx-btn { order: 3; flex: 1 0 100%; }
 @media (prefers-reduced-motion: reduce) { .adx-banner, .adx-banner *, .adx-banner > .adx-media > img { transition: none !important; } .adx-banner:hover { transform: none; } }
 [data-slot="event_banner"], [data-slot="prematch"], [data-slot="lobby_strip"], [data-slot="comp_grid_card"], [data-slot="shop_tile"], [data-slot="result_screen"], [data-slot="competition_card"][data-variant="header"], .adx-frame { container: adx / inline-size; }
 

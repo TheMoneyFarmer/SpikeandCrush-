@@ -91,6 +91,7 @@ test('the renderer draws every format with the Sponsored line and safe links', (
   assert.match(card, /adx-brand/, 'the banner shows the logo panel');
   assert.match(card, /Sponsored by/, 'the banner says "Sponsored by"');
   assert.equal((card.match(/class="adx-cta/g) || []).length, 1, 'one button');
+  assert.doesNotMatch(card, /data-adx-menu|Hide this ad/, 'paid sponsorships have no hide menu');
   assert.match(R.html({ ...base, format: 'card', internal: true }), /href="\/go\/x1\?p=/);
   assert.doesNotMatch(R.html({ ...base, format: 'card', internal: true }), /target="_blank"/, 'our own listings open in the same tab');
 });

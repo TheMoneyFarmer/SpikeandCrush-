@@ -73,7 +73,8 @@
       case 'feature': {
         const logo = logoSrc(p);
         const words = `${p.headline ? `<a class="adx-hl" ${linkAttrs(p, page, ' tabindex="-1"')}>${esc(p.headline)}</a>` : ''}${p.body ? `<span class="adx-bd">${esc(p.body)}</span>` : ''}`;
-        const menu = p.internal ? '' : `<button type="button" class="adx-more" data-adx-menu aria-label="Ad options" aria-expanded="false">${DOTS}</button>`;
+        // Paid sponsorships: no "..." menu, they cannot be hidden.
+        const menu = '';
         const panel = `<a class="adx-media adx-brand" style="--adx-hue:${hue(p.sponsor.name)}" ${linkAttrs(p, page, ' tabindex="-1" aria-hidden="true"')}>
             ${logo ? `<img class="adx-brand-bg" src="${esc(logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
             <span class="adx-brand-grid"></span>${avatar(p, 'adx-av adx-brand-av')}</a>`;

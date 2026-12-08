@@ -54,7 +54,8 @@
   const shownToday = (id) => { try { return Number(localStorage.getItem(capKey(id))) || 0; } catch (e) { return 0; } };
   const countShown = (id) => { try { localStorage.setItem(capKey(id), String(shownToday(id) + 1)); } catch (e) { /* private mode: no cap */ } };
   const R = () => TW.AdRender;
-  const usable = (p) => !(R() && R().isHidden(p.placementId)) && !(p.freqCap && shownToday(p.placementId) >= p.freqCap && !preview);
+  // Paid sponsorships always show; an old "Hide this ad" choice is ignored.
+  const usable = (p) => !(p.freqCap && shownToday(p.placementId) >= p.freqCap && !preview);
 
   // An ad spot can sit inside a host element (a table row, a grid cell)
   // marked data-ad-host: the host hides with the spot, so no gap is left.
