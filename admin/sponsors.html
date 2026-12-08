@@ -53,6 +53,11 @@
   .ad-form .field { margin: 0; }
   .ad-spots { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .ad-spots legend { font-weight: 600; margin-bottom: 8px; }
+  .sp-spots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+  .sp-spot { font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: inherit; cursor: pointer; }
+  .sp-spot:hover { border-color: var(--accent, #2d7ff9); }
+  .ad-all { grid-column: 1 / -1; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 2px; }
+  .ad-spots-note { grid-column: 1 / -1; margin-top: 4px; }
   .ad-ctas { border: 0; margin: 0 0 12px; padding: 0; }
   .ad-ctas legend { font-weight: 600; margin-bottom: 8px; }
   .ad-cta-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -323,9 +328,9 @@
           <div class="editor-only" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="logoFile" accept="image/png,image/svg+xml,image/webp" />
             <select id="logoVariant" aria-label="Which logo"><option value="light">Light background logo</option><option value="dark">Dark background logo</option></select>
             <button class="btn" id="uploadLogo">Upload</button></div>
-          <h4 style="margin-top:20px;">Ads</h4>
-          <div id="plList">${s.placements.map((p) => placementCard(p)).join('') || '<p class="muted">No ads yet</p>'}</div>
-          <div class="editor-only"><button class="btn btn-primary" id="newPlacement">New ad</button></div>`}
+          <h4 style="margin-top:20px;">Sponsorships</h4>
+          <div id="plList">${groupPlacements(s.placements).map((g) => placementCard(g)).join('') || '<p class="muted">No sponsorships yet</p>'}</div>
+          <div class="editor-only"><button class="btn btn-primary" id="newPlacement">New sponsorship</button></div>`}
       `;
       applyRole();
       document.getElementById('saveSponsor')?.addEventListener('click', () => saveSponsor(isNew ? null : id));
@@ -348,7 +353,7 @@
           loadSponsors();
         } catch (e) { Admin.toast(e.message, 'danger'); }
       });
-      panel.querySelectorAll('[data-lc]').forEach((b) => b.addEventListener('click', () => placementAction(b.dataset.lc, b.dataset.pid, s)));
+      panel.querySelectorAll('[data-lc]').forEach((b) => b.addEventListener('click', () => placementAction(b.dataset.lc, b.dataset.pids.split(','), s)));
       document.getElementById('newPlacement')?.addEventListener('click', () => openPlacement(id, null));
       panel.querySelectorAll('[data-del-placement]').forEach((b) => b.addEventListener('click', () => removePlacement(b.dataset.delPlacement)));
       panel.querySelectorAll('[data-edit-placement]').forEach((b) => b.addEventListener('click', () => openPlacement(id, s.placements.find((p) => p.id === b.dataset.editPlacement))));
@@ -406,21 +411,37 @@
     const BUTTONS = ['Learn more', 'Sign up', 'Try it free', 'Download', 'Get offer', 'Shop now', 'Book now', 'Join now', 'Start trading', 'Get funded', 'Contact us', 'Watch now'];
     const DEFAULT_SPOTS = ['event_banner', 'lobby_strip', 'comp_grid_card', 'result_screen'];
 
-    function placementCard(p) {
+    // One sponsorship = the placements sharing ad_group (archived ones stand alone).
+    function groupPlacements(list) {
+      const out = [];
+      const byKey = new Map();
+      for (const p of list || []) {
+        const key = p.ad_group && p.lifecycle !== 'archived' ? `g:${p.ad_group}` : `p:${p.id}`;
+        if (!byKey.has(key)) { const g = []; byKey.set(key, g); out.push(g); }
+        byKey.get(key).push(p);
+      }
+      const order = slotDefs.map((x) => x.key);
+      out.forEach((g) => g.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot)));
+      return out;
+    }
+
+    function placementCard(g) {
+      const p = g[0];
+      const ids = g.map((x) => x.id).join(',');
       const live = p.status === 'active' && (!p.starts_at || new Date(p.starts_at) <= new Date()) && (!p.ends_at || new Date(p.ends_at) > new Date());
-      const img = (p.images || [])[0];
+      const tags = g.map((x) => `<button type="button" class="sp-spot" data-preview-placement="${x.id}" title="Preview ${esc(slotName(x.slot))} on the site">${esc(slotName(x.slot))}</button>`).join('');
       return `<div class="sp-pl">
-        <div class="sp-pl-head">${img ? `<img class="sp-pl-thumb" src="${esc(img)}" alt="">` : ''}<b>${esc(slotName(p.slot))}</b>${lcPill(p.lifecycle)}<span class="status-pill">${esc(p.status || (p.active ? 'active' : 'paused'))}${live ? ' · live now' : ''}</span>
-          <span class="muted">${esc(p.targets || 'all')} · weight ${p.weight || 1}${p.freq_cap ? ` · max ${p.freq_cap} a day per player` : ''}${p.ad_group ? ' · part of a multi-spot ad' : ''}</span>
+        <div class="sp-pl-head"><b>${g.length === 1 ? '1 spot' : `${g.length} spots`}</b>${lcPill(p.lifecycle)}<span class="status-pill">${esc(p.status || (p.active ? 'active' : 'paused'))}${live ? ' · live now' : ''}</span>
+          <span class="muted">${esc(p.targets || 'all')} · weight ${p.weight || 1}${p.freq_cap ? ` · max ${p.freq_cap} a day per player` : ''}</span>
           <span style="flex:1"></span>
-          <button class="btn btn-sm" data-preview-placement="${p.id}">Preview on the site</button>
           <button class="btn btn-sm editor-only" data-edit-placement="${p.id}">Edit</button>
-          <button class="btn btn-sm editor-only" data-lc="extend" data-pid="${p.id}">Extend</button>
-          <button class="btn btn-sm editor-only" data-lc="duplicate" data-pid="${p.id}">Renew</button>
-          ${p.lifecycle === 'archived' ? `<button class="btn btn-sm editor-only" data-lc="unarchive" data-pid="${p.id}">Unarchive</button>` : `<button class="btn btn-sm editor-only" data-lc="archive" data-pid="${p.id}">Archive</button>`}
-          ${canDelete && ['expired', 'archived'].includes(p.lifecycle) ? `<button class="btn btn-sm btn-danger" data-lc="delete" data-pid="${p.id}">Delete</button>` : ''}
-          <button class="btn btn-sm" data-lc="reminders" data-pid="${p.id}">Reminders</button></div>
-        <div class="muted">${p.starts_at ? Admin.formatDate(p.starts_at) : 'any time'} to ${p.ends_at ? Admin.formatDate(p.ends_at) : 'open'}${p.headline || p.tagline ? ` · "${esc(p.headline || p.tagline)}"` : ''}${p.cta_text ? ` · button "${esc(p.cta_text)}"` : ''}${(p.images || []).length ? ` · ${(p.images || []).length} picture${(p.images || []).length === 1 ? '' : 's'}` : ' · no picture (the logo is used)'}</div>
+          <button class="btn btn-sm editor-only" data-lc="extend" data-pids="${ids}">Extend</button>
+          <button class="btn btn-sm editor-only" data-lc="duplicate" data-pids="${ids}">Renew</button>
+          ${p.lifecycle === 'archived' ? `<button class="btn btn-sm editor-only" data-lc="unarchive" data-pids="${ids}">Unarchive</button>` : `<button class="btn btn-sm editor-only" data-lc="archive" data-pids="${ids}">Archive</button>`}
+          ${canDelete && ['expired', 'archived'].includes(p.lifecycle) ? `<button class="btn btn-sm btn-danger" data-lc="delete" data-pids="${ids}">Delete</button>` : ''}
+          <button class="btn btn-sm" data-lc="reminders" data-pids="${p.id}">Reminders</button></div>
+        <div class="sp-spots"><span class="muted">Shows in:</span>${tags}</div>
+        <div class="muted">${p.starts_at ? Admin.formatDate(p.starts_at) : 'any time'} to ${p.ends_at ? Admin.formatDate(p.ends_at) : 'open'}${p.headline || p.tagline ? ` · "${esc(p.headline || p.tagline)}"` : ''}${p.cta_text ? ` · button "${esc(p.cta_text)}"` : ''}</div>
       </div>`;
     }
 
@@ -432,7 +453,7 @@
     function openPlacement(sponsorId, p) {
       const s = sponsors.find((x) => x.id === sponsorId) || {};
       const v = p || { slot: null, targets: 'all', weight: 1, status: 'draft', creative: 'logo_tagline_cta', images: [], cta_text: 'Learn more', cta_url: s.link_url || '' };
-      const siblings = p && p.ad_group ? (s.placements || []).filter((x) => x.ad_group === p.ad_group && x.id !== p.id) : [];
+      const groupSlots = p ? (p.ad_group && p.lifecycle !== 'archived' ? (s.placements || []).filter((x) => x.ad_group === p.ad_group && x.lifecycle !== 'archived') : [p]).map((x) => x.slot) : DEFAULT_SPOTS;
       let images = (v.images || []).slice(0, 5);
       let tab = p && slotFormat(p.slot) === 'row' ? 'row' : 'feature';
       const btnCustom = v.cta_text && !BUTTONS.includes(v.cta_text);
@@ -441,14 +462,14 @@
       m.id = 'adModal';
       m.className = 'ad-modal';
       m.innerHTML = `<div class="ad-dialog" role="dialog" aria-modal="true" aria-labelledby="adTitle">
-        <div class="ad-head"><h3 id="adTitle">${p ? `Edit ad: ${esc(slotName(p.slot))}` : `New ad for ${esc(s.name || '')}`}</h3><span style="flex:1"></span><button class="btn" id="plCancel" type="button">Close</button><button class="btn btn-primary" id="plSave" type="button">${p ? 'Save ad' : 'Create ad'}</button></div>
+        <div class="ad-head"><h3 id="adTitle">${p ? `Edit sponsorship: ${esc(s.name || '')}` : `New sponsorship for ${esc(s.name || '')}`}</h3><span style="flex:1"></span><button class="btn" id="plCancel" type="button">Close</button><button class="btn btn-primary" id="plSave" type="button">${p ? 'Save' : 'Create'}</button></div>
         <div class="ad-body">
           <form class="ad-form" id="adForm" onsubmit="return false">
-            ${p ? `<div class="muted">Shows in: <b>${esc(slotName(p.slot))}</b>${siblings.length ? ` and ${siblings.length} other spot${siblings.length === 1 ? '' : 's'} (${siblings.map((x) => esc(slotName(x.slot))).join(', ')})` : ''}</div>
-              ${siblings.length ? '<label class="ad-check"><input type="checkbox" id="plGroup" checked> Use these words and this button in its other spots too</label>' : ''}`
-              : `<fieldset class="ad-spots"><legend>Where it shows (tick any; each spot gets the right shape)</legend>
-                ${slotDefs.filter((x) => !x.textOnly).map((x) => `<label class="ad-check"><input type="checkbox" name="spot" value="${x.key}" ${DEFAULT_SPOTS.includes(x.key) ? 'checked' : ''}><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.where || '')}</span></span></label>`).join('')}
-              </fieldset>`}
+            <fieldset class="ad-spots"><legend>Where it shows (tick every place; one sponsorship, all spots)</legend>
+              <label class="ad-check ad-all"><input type="checkbox" id="spotAll"><span><b>All spots</b> <span class="muted">every place on the site</span></span></label>
+              ${slotDefs.filter((x) => !x.textOnly).map((x) => `<label class="ad-check"><input type="checkbox" name="spot" value="${x.key}" ${groupSlots.includes(x.key) ? 'checked' : ''}><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.where || '')}</span></span></label>`).join('')}
+              ${p ? '<div class="muted ad-spots-note">Unticking a spot takes the sponsor off it (archived, its stats are kept).</div>' : ''}
+            </fieldset>
             <div class="field" hidden><label>Pictures (1 to 5; more than 1 makes a swipe ad)</label>
               <div class="ad-pics" id="adPics"></div>
               <div class="muted">JPG, PNG or WebP, 2 MB each. Use at least 1200 px wide; the picture is cropped wide on computers and square on phones, so keep the subject in the middle. No picture: the logo is shown large.</div>
@@ -490,7 +511,12 @@
 
       const ctaPick = () => (document.querySelector('input[name="plCtaPick"]:checked') || {}).value || 'Learn more';
       const ctaText = () => (ctaPick() === '__other' ? $('plCtaText').value.trim() : ctaPick());
-      const spots = () => (p ? [p.slot] : [...m.querySelectorAll('input[name=spot]:checked')].map((x) => x.value));
+      const spots = () => [...m.querySelectorAll('input[name=spot]:checked')].map((x) => x.value);
+      const spotBoxes = [...m.querySelectorAll('input[name=spot]')];
+      const syncAll = () => { $('spotAll').checked = spotBoxes.every((x) => x.checked); $('spotAll').indeterminate = !$('spotAll').checked && spotBoxes.some((x) => x.checked); };
+      $('spotAll').addEventListener('change', () => { spotBoxes.forEach((x) => { x.checked = $('spotAll').checked; }); check(); });
+      spotBoxes.forEach((x) => x.addEventListener('change', syncAll));
+      syncAll();
       const read = () => {
         const st = $('plStart').value;
         const en = $('plEnd').value;
@@ -582,11 +608,13 @@
         if (!body.ctaText) return Admin.toast('Give the button some text', 'warning');
         if (!body.ctaUrl) return Admin.toast('Add the link the ad opens', 'warning');
         try {
+          if (!spots().length) return Admin.toast('Tick at least one place for the sponsorship to show', 'warning');
           const r = p
-            ? await Admin.api(`/sponsors/placements/${p.id}`, { method: 'PUT', body: { ...body, applyToGroup: Boolean($('plGroup') && $('plGroup').checked) } })
+            ? await Admin.api(`/sponsors/placements/${p.id}/spots`, { method: 'PUT', body: { ...body, slots: spots() } })
             : await Admin.api(`/sponsors/${sponsorId}/placements`, { method: 'POST', body: { ...body, slots: spots() } });
-          const n = r.placements ? r.placements.length : 1;
-          Admin.toast((r.warnings || [])[0] || (p ? `Ad saved${r.alsoUpdated ? ` (and its ${r.alsoUpdated} other spot${r.alsoUpdated === 1 ? '' : 's'})` : ''}` : `Ad created in ${n} spot${n === 1 ? '' : 's'}`), (r.warnings || []).length ? 'warning' : 'success');
+          const total = spots().length;
+          const extra = p ? [r.added && r.added.length ? `added ${r.added.map(slotName).join(', ')}` : '', r.removed && r.removed.length ? `removed ${r.removed.map(slotName).join(', ')}` : ''].filter(Boolean).join('; ') : '';
+          Admin.toast((r.warnings || [])[0] || `${p ? 'Saved' : 'Created'}: shows in ${total} spot${total === 1 ? '' : 's'}${extra ? ` (${extra})` : ''}`, (r.warnings || []).length ? 'warning' : 'success');
           close();
           await loadSponsors();
           openSponsor(sponsorId);
@@ -618,34 +646,38 @@
       } catch (e) { Admin.toast(e.message, 'danger'); }
     }
 
-    async function placementAction(kind, pid, s) {
-      const p = s.placements.find((x) => x.id === pid) || {};
+    async function placementAction(kind, pids, s) {
+      const list = pids.map((id) => s.placements.find((x) => x.id === id)).filter(Boolean);
+      const n = list.length;
+      const each = async (fn) => { for (const p of list) await fn(p); };
       try {
         if (kind === 'extend') {
-          const days = window.prompt('Extend by how many days?', '30');
+          const days = window.prompt(`Extend ${n === 1 ? 'this spot' : `all ${n} spots`} by how many days?`, '30');
           if (days === null) return;
-          await Admin.api(`/sponsors/placements/${pid}/extend`, { method: 'POST', body: { days: Number(days) } });
-          Admin.toast('Placement extended', 'success');
+          await each((p) => Admin.api(`/sponsors/placements/${p.id}/extend`, { method: 'POST', body: { days: Number(days) } }));
+          Admin.toast(`Extended (${n} spot${n === 1 ? '' : 's'})`, 'success');
         } else if (kind === 'duplicate') {
-          const r = await Admin.api(`/sponsors/placements/${pid}/duplicate`, { method: 'POST', body: {} });
-          Admin.toast(`Renewed: new placement from ${Admin.formatDate(r.placement.starts_at)}`, 'success');
+          const adGroup = n > 1 && crypto.randomUUID ? crypto.randomUUID() : undefined;
+          let from = null;
+          await each(async (p) => { const r = await Admin.api(`/sponsors/placements/${p.id}/duplicate`, { method: 'POST', body: adGroup ? { adGroup } : {} }); from = r.placement.starts_at; });
+          Admin.toast(`Renewed ${n} spot${n === 1 ? '' : 's'} from ${Admin.formatDate(from)}`, 'success');
         } else if (kind === 'archive' || kind === 'unarchive') {
-          await Admin.api(`/sponsors/placements/${pid}/${kind}`, { method: 'POST' });
-          Admin.toast(kind === 'archive' ? 'Placement archived' : 'Placement unarchived', 'success');
+          await each((p) => Admin.api(`/sponsors/placements/${p.id}/${kind}`, { method: 'POST' }));
+          Admin.toast(kind === 'archive' ? 'Sponsorship archived' : 'Sponsorship unarchived', 'success');
         } else if (kind === 'delete') {
-          const typed = window.prompt(`Delete this ${slotName(p.slot)} placement? Its stats stay in the reports. Type the sponsor name "${s.name}" to confirm:`);
+          const typed = window.prompt(`Delete ${n === 1 ? `this ${slotName(list[0].slot)} spot` : `these ${n} spots`}? Their stats stay in the reports. Type the sponsor name "${s.name}" to confirm:`);
           if (typed === null) return;
-          await Admin.api(`/sponsors/placements/${pid}`, { method: 'DELETE', body: { confirmName: typed } });
-          Admin.toast('Placement deleted (stats kept)', 'success');
+          await each((p) => Admin.api(`/sponsors/placements/${p.id}`, { method: 'DELETE', body: { confirmName: typed } }));
+          Admin.toast('Deleted (stats kept)', 'success');
         } else if (kind === 'reminders') {
-          const r = await Admin.api(`/sponsors/placements/${pid}/reminders`);
+          const r = await Admin.api(`/sponsors/placements/${list[0].id}/reminders`);
           const labels = { d10: '10 days before', d2: '2 days before', d0: 'on the day it ended' };
-          window.alert(r.reminders.length ? r.reminders.map((x) => `${labels[x.milestone] || x.milestone}: sent ${new Date(x.sent_at).toLocaleString()} to ${(x.recipients || []).join(', ')}${x.digest ? ' (in the daily digest)' : ''}`).join('\n') : 'No reminders sent for this placement yet.');
+          window.alert(r.reminders.length ? r.reminders.map((x) => `${labels[x.milestone] || x.milestone}: sent ${new Date(x.sent_at).toLocaleString()} to ${(x.recipients || []).join(', ')}${x.digest ? ' (in the daily digest)' : ''}`).join('\n') : 'No reminders sent for this sponsorship yet.');
           return;
         }
         await loadSponsors();
         openSponsor(activeId);
-      } catch (e) { Admin.toast(e.message, 'danger'); }
+      } catch (e) { Admin.toast(e.message, 'danger'); await loadSponsors(); openSponsor(activeId); }
     }
 
     async function openReminderSettings() {

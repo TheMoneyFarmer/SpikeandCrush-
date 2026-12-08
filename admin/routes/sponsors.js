@@ -152,11 +152,11 @@ const SLOT_TITLES = {
 };
 // Where each spot sits, for the editor's checklist.
 const SLOT_WHERE = {
-  event_banner: 'big card at the top of the lobby and the Discover panel', lobby_strip: 'cards in the lobby feed',
-  comp_grid_card: 'a card among the competitions', leaderboard_header: 'a row inside leaderboards',
-  result_screen: 'a card after each match', prematch: 'while players wait for a match',
-  shop_tile: 'a tile in the shop', competition_card: 'name line on a competition you sponsor',
-  cosmetic: 'name line on a shop item you sponsor', match_header_chip: 'tiny chip in the match header (wide screens)',
+  event_banner: 'banner at the top of the lobby and the Discover panel', lobby_strip: 'banner under the stats in the lobby',
+  comp_grid_card: 'banner row on the competitions page', leaderboard_header: 'a row inside leaderboards',
+  result_screen: 'banner after each match', prematch: 'banner on the match countdown',
+  shop_tile: 'banner row in the shop', competition_card: '"Sponsored by" line on competitions',
+  cosmetic: '"Sponsored by" line on shop items', match_header_chip: 'small pill in the match header (computers)',
   spike_strip_tag: 'one line in the spike strip', email_footer: 'a line in emails',
 };
 const LEGACY_FOR = { lobby_strip: 'global_strip', competition_card: 'competition', match_header_chip: 'mode' };
@@ -474,6 +474,67 @@ function router() {
     }
   });
 
+  // One sponsorship, many spots: save the editor once and every spot ticked
+  // gets the same words, button, link, dates and status. Newly ticked spots
+  // are added to the group; unticked spots are archived (their stats stay).
+  r.put('/placements/:pid/spots', requireEditor, async (req, res) => {
+    if (!UUID_RE.test(req.params.pid)) return res.status(404).json({ error: 'Placement not found' });
+    const want = [...new Set(Array.isArray(req.body?.slots) ? req.body.slots.map(String) : [])];
+    if (!want.length) return res.status(400).json({ error: 'Tick at least one place for the sponsorship to show' });
+    try {
+      const cur = await loadPlacement(req.params.pid);
+      if (!cur) return res.status(404).json({ error: 'Placement not found' });
+      let rows = [cur];
+      if (cur.ad_group) {
+        const { data, error } = await supabase.from('sponsor_placements').select('*, sponsor:sponsors(id, name)').eq('ad_group', cur.ad_group).is('archived_at', null);
+        if (error) throw error;
+        rows = data && data.length ? data : [cur];
+      }
+      const fieldsFor = {};
+      for (const slot of want) {
+        const { fields, error: invalid } = placementFields({ ...req.body, slot }, { partial: false });
+        if (invalid) return res.status(400).json({ error: `${SLOT_TITLES[slot] || slot}: ${invalid}` });
+        fieldsFor[slot] = fields;
+      }
+      const have = new Set(rows.map((x) => x.slot));
+      const keep = rows.filter((x) => want.includes(x.slot));
+      const drop = rows.filter((x) => !want.includes(x.slot));
+      const add = want.filter((slot) => !have.has(slot));
+      const group = cur.ad_group || crypto.randomUUID();
+      const now = new Date().toISOString();
+      const warnings = [];
+      for (const x of keep) {
+        const check = await overlapCheck({ ...x, ...fieldsFor[x.slot] }, x.id);
+        if (check.blocking) return res.status(409).json({ error: `${SLOT_TITLES[x.slot] || x.slot}: ${check.blocking}`, overlaps: check.overlaps });
+        warnings.push(...check.warnings.map((w) => `${SLOT_TITLES[x.slot] || x.slot}: ${w}`));
+      }
+      const newRows = add.map((slot) => ({ ...fieldsFor[slot], sponsor_id: cur.sponsor_id, placement: LEGACY_FOR[slot] || 'global_strip', target_id: null, sort_order: cur.sort_order || 0, active: fieldsFor[slot].status === 'active', ad_group: group, created_by: req.admin.email || req.admin.username }));
+      for (const row of newRows) {
+        const check = await overlapCheck(row, null);
+        if (check.blocking) return res.status(409).json({ error: `${SLOT_TITLES[row.slot] || row.slot}: ${check.blocking}`, overlaps: check.overlaps });
+        warnings.push(...check.warnings.map((w) => `${SLOT_TITLES[row.slot] || row.slot}: ${w}`));
+      }
+      for (const x of keep) {
+        const { slot, ...f } = fieldsFor[x.slot];
+        const patch = { ...f, ad_group: group, active: f.status === 'active', updated_at: now };
+        const { error } = await supabase.from('sponsor_placements').update(patch).eq('id', x.id);
+        if (error) throw error;
+        await audit(req, 'sponsor_placement_update', 'sponsor_placements', x.id, { ...patch, viaSpots: true });
+      }
+      let added = [];
+      if (newRows.length) {
+        const { data, error } = await supabase.from('sponsor_placements').insert(newRows).select();
+        if (error) throw error;
+        added = data || [];
+        for (const d of added) await audit(req, 'sponsor_placement_add', 'sponsor_placements', d.id, { slot: d.slot, targets: d.targets, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status, adGroup: group });
+      }
+      for (const x of drop) await archivePlacement(req, x);
+      res.json({ kept: keep.length, added: added.map((d) => d.slot), removed: drop.map((x) => x.slot), adGroup: group, warnings });
+    } catch (e) {
+      res.status(500).json({ error: friendlyDbError(e) });
+    }
+  });
+
   // Overlap check before saving (the editor calls this as the admin types).
   r.post('/placements/check', async (req, res) => {
     const { fields, error: invalid } = placementFields(req.body, { partial: false });
@@ -697,6 +758,8 @@ function router() {
         creative: p.creative, tagline: p.tagline, cta_text: p.cta_text, cta_url: p.cta_url, remind_contact: p.remind_contact || false,
         ...(p.headline !== undefined ? { headline: p.headline, body: p.body, images: p.images || [], freq_cap: p.freq_cap } : {}),
         starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), status: 'active', active: true, created_by: req.admin.username,
+        // renewing a whole sponsorship keeps its spots together
+        ...(req.body && UUID_RE.test(String(req.body.adGroup || '')) ? { ad_group: req.body.adGroup } : {}),
       };
       row.lifecycle = lifecycle.lifecycleFor(row);
       const check = await overlapCheck(row, p.id);
