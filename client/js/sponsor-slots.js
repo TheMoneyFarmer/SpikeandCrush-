@@ -72,21 +72,18 @@
       el.innerHTML = '';
       return;
     }
-    // One ad per spot, the lobby too. The server sends its ads in weighted
-    // order, so the first is this visit's pick; "Hide this ad" brings up the next.
-    const shown = list.slice(0, 1);
-    el.innerHTML = R().html(shown[0], { page: location.pathname });
+    // Spots marked multi get every sponsor at once (ribbon, slim, still,
+    // stack); the rest show the first, which is the server's weighted pick for
+    // this visit. data-layout on the element can ask for another shape (the
+    // Discover panel shows the lobby-top sponsors as a ribbon).
+    const format = el.dataset.layout || list[0].format;
+    const isMany = R().MULTI.includes(format);
+    const shown = isMany ? list : list.slice(0, 1);
+    el.innerHTML = isMany ? R().many(shown, format, { page: location.pathname }) : R().html(shown[0], { page: location.pathname });
     if (!el.innerHTML.trim()) { setHidden(el, true); return; }
     setHidden(el, false);
     el.dataset.placements = shown.map((p) => p.placementId).join(',');
-    R().wire(el, {
-      onHide: (id) => {
-        const k = keyOf(el);
-        cache.set(k, (cache.get(k) || []).filter((p) => p.placementId !== id));
-        paint(el, cache.get(k));
-        if (el.hidden && el.dataset.slot === 'lobby_strip') el.dispatchEvent(new CustomEvent('adx:empty', { bubbles: true }));
-      },
-    });
+    R().wire(el);
     observe(el);
   }
 

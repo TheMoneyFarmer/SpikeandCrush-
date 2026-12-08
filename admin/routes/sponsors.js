@@ -27,7 +27,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const PLACEMENT_STATUSES = ['draft', 'active', 'paused', 'ended'];
 const CREATIVES = ['logo', 'logo_tagline', 'logo_tagline_cta'];
 // A target is 'all' or one exact thing a slot can be about.
-const TARGET_RE = /^(all|leaderboard|lobby|discover|competitions|shop|mode:[a-z_]{2,20}|competition:[A-Za-z0-9_-]{2,40}|partner:[0-9a-f-]{36}|cosmetic:[A-Za-z0-9_-]{1,60})$/;
+const TARGET_RE = /^(all|landing|leaderboard|lobby|discover|competitions|shop|mode:[a-z_]{2,20}|competition:[A-Za-z0-9_-]{2,40}|partner:[0-9a-f-]{36}|cosmetic:[A-Za-z0-9_-]{1,60})$/;
 const SITE = () => String(process.env.SITE_URL || 'https://www.spikeandcrush.com').replace(/\/$/, '');
 const dayStr = (d) => d.toISOString().slice(0, 10);
 
@@ -42,10 +42,11 @@ function isOurAdImage(u) {
   } catch (e) { return false; }
 }
 // The fields that make up an ad's look; one ad shown in several spots shares them.
-const CREATIVE_COLS = ['headline', 'body', 'images', 'cta_text', 'cta_url', 'freq_cap', 'tagline', 'creative'];
+const CREATIVE_COLS = ['headline', 'body', 'images', 'cta_text', 'cta_url', 'freq_cap', 'tagline', 'creative', 'offer'];
 // Before 20261207120000_native_ads.sql has run, the new columns are missing.
 function friendlyDbError(e) {
   const m = String((e && e.message) || e || '');
+  if (/\boffer\b|landing_partners|offer_len/.test(m)) return 'The sponsor offers SQL (20261208120000_sponsor_offers.sql) has not been run on this database yet.';
   if (/headline|images|freq_cap|ad_group|\bbody\b|comp_grid_card|shop_tile|slot_chk/.test(m)) return 'The native ads SQL (20261207120000_native_ads.sql) has not been run on this database yet.';
   return m;
 }
@@ -145,19 +146,19 @@ function sponsorFields(body, { partial }) {
 }
 
 const SLOT_TITLES = {
-  event_banner: 'Lobby feature', lobby_strip: 'Lobby feed', comp_grid_card: 'Competitions grid',
-  leaderboard_header: 'Leaderboard row', result_screen: 'Match result', prematch: 'Match countdown',
-  shop_tile: 'Shop tile', competition_card: 'Competition sponsor line', cosmetic: 'Shop item sponsor line',
-  match_header_chip: 'Match header chip', spike_strip_tag: 'Spike strip text', email_footer: 'Email footer',
+  landing_partners: 'Landing page', event_banner: 'Lobby top', lobby_strip: 'Lobby ribbon', comp_grid_card: 'Competitions page',
+  leaderboard_header: 'Leaderboards', result_screen: 'Match result', prematch: 'Match countdown',
+  shop_tile: 'Shop', competition_card: 'Competition line', cosmetic: 'Shop item line',
+  match_header_chip: 'Match header', spike_strip_tag: 'Spike alert', email_footer: 'Emails',
 };
 // Where each spot sits, for the editor's checklist.
 const SLOT_WHERE = {
-  event_banner: 'banner at the top of the lobby and the Discover panel', lobby_strip: 'banner under the stats in the lobby',
-  comp_grid_card: 'banner row on the competitions page', leaderboard_header: 'a row inside leaderboards',
-  result_screen: 'banner after each match', prematch: 'banner on the match countdown',
-  shop_tile: 'banner row in the shop', competition_card: '"Sponsored by" line on competitions',
+  landing_partners: 'logo ribbon at the bottom of the landing page', event_banner: 'banner at the top of the lobby; ribbon in the Discover panel',
+  lobby_strip: 'logo ribbon under the stats in the lobby', comp_grid_card: 'logo ribbon on the competitions page',
+  leaderboard_header: 'slim ribbon inside leaderboards', result_screen: 'slim ribbon after each match', prematch: 'logos on the match countdown',
+  shop_tile: 'logo ribbon in the shop', competition_card: '"Sponsored by" line on competitions',
   cosmetic: '"Sponsored by" line on shop items', match_header_chip: 'small pill in the match header (computers)',
-  spike_strip_tag: 'one line in the spike strip', email_footer: 'a line in emails',
+  spike_strip_tag: '"Spike incoming" alert line (computers)', email_footer: '"Presented by" line in competition emails',
 };
 const LEGACY_FOR = { lobby_strip: 'global_strip', competition_card: 'competition', match_header_chip: 'mode' };
 
@@ -178,6 +179,7 @@ function previewPath(p) {
     case 'leaderboard_header': return '/leaderboard';
     case 'event_banner': return t === 'discover' ? '/discover' : '/play';
     case 'cosmetic': case 'shop_tile': return '/shop';
+    case 'landing_partners': return '/';
     default: return '/play';
   }
 }
@@ -260,6 +262,12 @@ function placementFields(b = {}, { partial }) {
       if (!(n >= 1 && n <= 50)) return { error: 'Max per player per day must be 1 to 50, or empty for no limit' };
       fields.freq_cap = n;
     }
+  }
+  // The sponsor's offer, shown under its name ("50% deposit bonus").
+  if (b.offer !== undefined) {
+    const o = String(b.offer || '').replace(/\s+/g, ' ').trim();
+    if (o.length > 28) return { error: 'Keep the offer to 28 characters so it fits under the name' };
+    fields.offer = o || null;
   }
   if ((fields.creative === 'logo_tagline_cta') && !partial && (!fields.cta_text || !fields.cta_url)) return { error: 'A button needs both its text and its link' };
   return { fields };
@@ -757,6 +765,7 @@ function router() {
         sponsor_id: p.sponsor_id, placement: p.placement, target_id: p.target_id, sort_order: p.sort_order, slot: p.slot, targets: p.targets, weight: p.weight,
         creative: p.creative, tagline: p.tagline, cta_text: p.cta_text, cta_url: p.cta_url, remind_contact: p.remind_contact || false,
         ...(p.headline !== undefined ? { headline: p.headline, body: p.body, images: p.images || [], freq_cap: p.freq_cap } : {}),
+        ...(p.offer !== undefined ? { offer: p.offer } : {}),
         starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), status: 'active', active: true, created_by: req.admin.username,
         // renewing a whole sponsorship keeps its spots together
         ...(req.body && UUID_RE.test(String(req.body.adGroup || '')) ? { ad_group: req.body.adGroup } : {}),

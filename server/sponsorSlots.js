@@ -19,22 +19,32 @@ const rateLimit = require('express-rate-limit');
 const { visitorIp } = require('./originLock'); // the real visitor, not Cloudflare's edge address
 const { effectiveTier } = require('./listings');
 
-// format: how the ad is drawn (client/js/ad-render.js). Every ad carries one
-// small "Sponsored" line under the advertiser's name, as feed ads do.
+// format: how a spot is drawn (client/js/ad-render.js). Spots marked multi
+// show every live sponsor at once as a logo ribbon (each logo with its offer
+// and its own button); the rest show one sponsor. Every sponsor is marked
+// "Sponsored by".
+//   ribbon: moving logo cards (landing page, lobby, competitions, shop)
+//   slim:   one line of small logo chips (leaderboards, match result)
+//   still:  logos pop in and stop (match countdown)
+//   stack:  overlapping logos, "+N more" opens the list (competition and shop lines)
+//   feature: one banner at a time (lobby top; the Discover panel shows a ribbon)
+//   chip / tag: one sponsor per match, never moving (match header, spike alert)
 const SLOTS = {
-  lobby_strip: { label: 'Sponsored', creative: 'logo_tagline', format: 'card', multi: true },
-  competition_card: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'byline' },
-  comp_grid_card: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'card' },
-  prematch: { label: 'Sponsored', creative: 'logo_tagline', format: 'feature' },
+  landing_partners: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'ribbon', multi: true },
+  lobby_strip: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'ribbon', multi: true },
+  comp_grid_card: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'ribbon', multi: true },
+  shop_tile: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'ribbon', multi: true },
+  leaderboard_header: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'slim', multi: true },
+  result_screen: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'slim', multi: true },
+  prematch: { label: 'Sponsored', creative: 'logo', format: 'still', multi: true },
+  competition_card: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'stack', multi: true },
+  cosmetic: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'stack', multi: true },
+  event_banner: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'feature', multi: true },
   match_header_chip: { label: 'Sponsored', creative: 'logo', format: 'chip' },
   spike_strip_tag: { label: 'Sponsored', creative: 'text', format: 'tag' },
-  result_screen: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'card' },
-  leaderboard_header: { label: 'Sponsored', creative: 'logo', format: 'row' },
-  event_banner: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'feature' },
-  shop_tile: { label: 'Sponsored', creative: 'logo_tagline_cta', format: 'card' },
-  email_footer: { label: 'Sponsored', creative: 'text', format: 'text' },
-  cosmetic: { label: 'Sponsored', creative: 'logo', format: 'byline' },
+  email_footer: { label: 'Sponsored', creative: 'text', format: 'text', multi: true },
 };
+const RIBBON_MAX = 30; // most sponsors in one spot
 const SLOT_NAMES = Object.keys(SLOTS);
 const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|embedly|quora link preview|whatsapp|telegrambot|discordbot|preview|curl|wget|python-requests|headless/i;
 const CACHE_MS = 30000;
@@ -70,16 +80,6 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     let value = true;
     try { value = (await db.getAppSetting('sponsors.enabled')) !== false; } catch (e) { value = true; }
     enabledCache = { at: Date.now(), value };
-    return value;
-  }
-
-  // How many lobby feed cards show at once (admin: Ads and sponsors page). 1 to 12.
-  let tilesCache = { at: 0, value: 3 };
-  async function maxTiles() {
-    if (Date.now() - tilesCache.at < 10000) return tilesCache.value;
-    let value = 3;
-    try { const v = Number(await db.getAppSetting('lobbyStrip.maxTiles')); if (Number.isFinite(v) && v >= 1) value = Math.min(12, Math.trunc(v)); } catch (e) { value = 3; }
-    tilesCache = { at: Date.now(), value };
     return value;
   }
 
@@ -146,10 +146,12 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
         tagline: creative === 'logo' || creative === 'text' ? null : tagline,
       },
       headline: row.headline || tagline || null,
+      offer: row.offer ? String(row.offer).slice(0, 28) : null,
+      tier: s.tier || null,
       body: row.body || null,
       images: def.format === 'chip' || def.format === 'tag' || def.format === 'text' ? [] : safeImages(row.images),
       // Big ads always have a button; small ones only when one was set.
-      cta: ctaText ? { text: ctaText } : (['card', 'feature', 'row'].includes(def.format) ? { text: 'Learn more' } : null),
+      cta: ctaText ? { text: ctaText } : (['card', 'feature', 'row', 'ribbon', 'slim', 'stack'].includes(def.format) ? { text: 'Learn more' } : null),
       freqCap: Number(row.freq_cap) > 0 ? Number(row.freq_cap) : null,
       href: `/go/${row.id}`,
     };
@@ -230,9 +232,14 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     const rows = (await rowsFor(slot)).filter((r) => live(r, now) && targetMatches(r.targets, target, slot));
     const listings = LISTING_SLOTS.includes(slot) ? await featuredListings(now) : [];
     if (SLOTS[slot].multi) {
-      // Paid sponsors first, then Featured listings, within the tile cap.
-      const cap = max || (await maxTiles());
-      return [...weightedOrder(rows).map(publicPayload), ...weightedOrder(listings).map((l) => listingPayload(l, slot))].slice(0, cap);
+      // Every live sponsor (a sponsor aimed at this exact target first), then
+      // Featured listings. Weighted order: the first is this visit's pick for
+      // spots that show one at a time.
+      const cap = max || RIBBON_MAX;
+      const specific = rows.filter((r) => String(r.targets || '') !== 'all');
+      const general = rows.filter((r) => String(r.targets || '') === 'all');
+      return [...weightedOrder(specific), ...weightedOrder(general)].map(publicPayload)
+        .concat(weightedOrder(listings).map((l) => listingPayload(l, slot))).slice(0, cap);
     }
     if (!rows.length) return listings.length ? [listingPayload(weightedPick(listings), slot)] : [];
     // One presenting sponsor per competition / target: a specific target beats "all".
@@ -240,9 +247,13 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     return [publicPayload(weightedPick(specific.length ? specific : rows))];
   }
 
+  // Email footer: "A", "A and B", "A, B and C", "A, B, C and 7 other sponsors".
   async function sponsorNameFor(slot, target) {
-    const [p] = await resolve(slot, target);
-    return p ? p.sponsor.name : null;
+    const names = [...new Set((await resolve(slot, target)).map((p) => p.sponsor.name))];
+    if (!names.length) return null;
+    if (names.length === 1) return names[0];
+    if (names.length <= 3) return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    return `${names.slice(0, 3).join(', ')} and ${names.length - 3} other sponsor${names.length - 3 === 1 ? '' : 's'}`;
   }
 
   // ---- admin preview tokens -------------------------------------------------------------
@@ -412,7 +423,7 @@ function createSponsorSlots({ db, logoHosts = [], secret, optionalViewerId, site
     return r;
   }
 
-  return { SLOTS, SLOT_NAMES, resolve, sponsorNameFor, previewToken, verifyPreview, countImpressions, flush, recordEntry, outboundUrl, isBot, router, _bump: bump, _pending: pending, _clearCache: () => { placementCache = new Map(); featuredCache = { at: 0, rows: [] }; enabledCache = { at: 0, value: true }; tilesCache = { at: 0, value: 3 }; } };
+  return { SLOTS, SLOT_NAMES, resolve, sponsorNameFor, previewToken, verifyPreview, countImpressions, flush, recordEntry, outboundUrl, isBot, router, _bump: bump, _pending: pending, _clearCache: () => { placementCache = new Map(); featuredCache = { at: 0, rows: [] }; enabledCache = { at: 0, value: true }; } };
 }
 
 module.exports = { createSponsorSlots, signPreview, SLOTS, SLOT_NAMES, BOT_UA };

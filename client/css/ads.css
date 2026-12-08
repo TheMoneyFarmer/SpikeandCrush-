@@ -119,33 +119,85 @@
 .adx-as-phone .adx-in { flex-wrap: wrap; }
 .adx-as-phone .adx-in .adx-btn { order: 3; flex: 1 0 100%; }
 @media (prefers-reduced-motion: reduce) { .adx-banner, .adx-banner *, .adx-banner > .adx-media > img { transition: none !important; } .adx-banner:hover { transform: none; } }
-[data-slot="event_banner"], [data-slot="prematch"], [data-slot="lobby_strip"], [data-slot="comp_grid_card"], [data-slot="shop_tile"], [data-slot="result_screen"], [data-slot="competition_card"][data-variant="header"], .adx-frame { container: adx / inline-size; }
+[data-slot="event_banner"], [data-slot="prematch"], [data-slot="lobby_strip"], [data-slot="comp_grid_card"], [data-slot="shop_tile"], [data-slot="result_screen"], [data-slot="competition_card"][data-variant="header"], [data-slot="landing_partners"], .adx-frame { container: adx / inline-size; }
 
-/* shared: the logo in a ring, and "SPONSORED BY" small above the name */
+/* shared: the logo in a ring, "SPONSORED BY" small, the offer in green */
 .adx-ring { box-shadow: 0 0 0 2px rgba(255,255,255,.14), 0 4px 12px rgba(0,0,0,.35) !important; }
-.adx-row .adx-who, .adx-byline .adx-who { flex-direction: column; gap: 1px; }
-.adx-row .adx-label, .adx-byline .adx-label, .adx-chip .adx-label, .adx-tag .adx-label { font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--adx-mute); }
+.adx-av-xs { width: 22px; height: 22px; }
+.adx-av-xs.adx-av-txt { font-size: 9px; }
+.adx-ribbon .adx-label, .adx-still .adx-label, .adx-stackbox .adx-label, .adx-chip .adx-label, .adx-tag .adx-label, .adx-banner .adx-label { font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--adx-mute); }
+.adx-offer { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; line-height: 1.25; color: var(--c-mint, #2EE6A6); white-space: nowrap; }
+.adx-offer-sm { font-size: 11px; }
+.adx-tier { font-size: 11px; color: var(--adx-mute); line-height: 1.25; }
+.adx-banner .adx-offer { margin-top: 2px; }
+.adx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.adx-more-n { width: 36px; height: 36px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--adx-on); background: var(--adx-deep); box-shadow: 0 0 0 2px rgba(255,255,255,.12); }
+.adx-more-xs { width: 22px; height: 22px; font-size: 9px; }
 
-/* ---- row: a line in a leaderboard, in the banner's look ---- */
-.adx-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px 12px 16px; border-radius: 12px; overflow: hidden; background: radial-gradient(140% 160% at 0% 50%, color-mix(in srgb, var(--adx-hue, #2EE6A6) 10%, var(--adx-card)), var(--adx-card) 60%); box-shadow: inset 0 0 0 1px var(--adx-hair); transition: transform 220ms cubic-bezier(.2,.7,.2,1), box-shadow 220ms ease; }
-.adx-row:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(160,182,222,.28), 0 12px 28px -12px rgba(2,6,18,.6); }
-.adx-row .adx-av { width: 44px; height: 44px; }
-.adx-mid { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.adx-sub { font: 700 16px/1.2 var(--adx-display); color: var(--adx-on); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.adx-row .adx-btn { transition: transform 150ms ease, filter 150ms ease; }
-.adx-row .adx-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
-.adx-row .adx-btn:active { transform: scale(.97); }
-@media (max-width: 520px) {
-  .adx-row { grid-template-columns: auto minmax(0, 1fr); }
-  .adx-row .adx-btn { grid-column: 1 / -1; }
-  .adx-sub { white-space: normal; }
+/* the small button next to each logo */
+.adx-mcta { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 30px; padding: 0 10px 0 12px; border-radius: 9px; background: var(--adx-blue); color: #fff !important; font: 600 12px/1 'Inter', system-ui, sans-serif; white-space: nowrap; box-shadow: 0 4px 12px -5px color-mix(in srgb, var(--adx-blue) 70%, transparent); transition: transform 150ms ease, filter 150ms ease; }
+.adx-mcta:hover { transform: translateY(-1px); filter: brightness(1.12); }
+.adx-mcta:active { transform: scale(.96); }
+.adx-who-link { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: inherit; border-radius: 10px; }
+.adx-who-link:hover .adx-name { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- ribbon: every sponsor, logo cards; moves only when they don't all fit ---- */
+.adx-ribbon { display: grid; gap: 10px; min-width: 0; }
+.adx-rtrack { overflow: hidden; min-width: 0; }
+.adx-rrow { display: flex; gap: 12px; width: max-content; margin: 0 auto; }
+.adx-moving .adx-rtrack { -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.adx-moving .adx-rrow { margin: 0; animation: adx-slide var(--adx-dur, 40s) linear infinite; }
+.adx-moving:hover .adx-rrow, .adx-moving:focus-within .adx-rrow { animation-play-state: paused; }
+@keyframes adx-slide { to { transform: translateX(calc(-50% - var(--adx-half-gap, 6px))); } }
+.adx-slim { --adx-half-gap: 4px; }
+.adx-rc { display: inline-flex; align-items: center; gap: 12px; padding: 9px; border-radius: 14px; background: var(--adx-card); box-shadow: inset 0 0 0 1px var(--adx-hair); white-space: nowrap; transition: transform 200ms ease, box-shadow 200ms ease; }
+.adx-rc:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(160,182,222,.3), 0 10px 22px -10px rgba(0,0,0,.6); }
+.adx-rc .adx-av { width: 36px; height: 36px; }
+.adx-rc-txt { display: grid; line-height: 1.25; }
+.adx-rc .adx-name { font-size: 14px; }
+
+/* ---- slim: one line of logo chips (leaderboards, match result) ---- */
+.adx-slim { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 12px; background: var(--adx-card); box-shadow: inset 0 0 0 1px var(--adx-hair); }
+.adx-slim > .adx-label { flex: none; }
+.adx-slim .adx-rtrack { flex: 1; }
+.adx-slim .adx-rrow { gap: 8px; margin: 0; }
+.adx-sc { display: inline-flex; align-items: center; gap: 6px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--adx-hair); white-space: nowrap; }
+.adx-sc .adx-who-link { gap: 7px; padding-right: 2px; }
+.adx-sc .adx-name { font-size: 12.5px; }
+.adx-sc .adx-offer-sm::before { content: "·"; color: var(--adx-mute); margin-right: 3px; }
+.adx-sc .adx-mcta { height: 24px; padding: 0 8px 0 10px; font-size: 11px; border-radius: 999px; }
+.adx-sc .adx-mcta .adx-arrow { width: 12px; height: 12px; }
+@media (max-width: 640px) {
+  .adx-slim { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; }
 }
-tr.adx-tr > td { padding: 8px 0 !important; border: 0 !important; background: none !important; cursor: default; }
 
-/* ---- byline: the advertiser line inside a competition card or shop item ---- */
-.adx-byline { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%; }
-.adx-byline .adx-name { font-size: 13px; }
-.adx-byline:hover .adx-name { text-decoration: underline; text-underline-offset: 3px; }
+/* ---- still: logos pop in one by one and stop (match countdown) ---- */
+.adx-still { display: grid; gap: 8px; border-top: 1px solid var(--adx-hair); padding-top: 12px; }
+.adx-still-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adx-still-logo { position: relative; border-radius: 50%; animation: adx-pop 400ms cubic-bezier(.2,.8,.2,1.3) both; }
+.adx-still-logo .adx-av { width: 36px; height: 36px; }
+@keyframes adx-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* ---- stack: "Sponsored by A + 9 more", opens the list (competition and shop lines) ---- */
+.adx-stackbox { display: grid; gap: 8px; max-width: 100%; }
+.adx-stack-btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; justify-self: start; }
+.adx-stack-btn:hover .adx-name { text-decoration: underline; text-underline-offset: 3px; }
+.adx-stack { display: inline-flex; align-items: center; }
+.adx-stack > * { margin-left: -7px; box-shadow: 0 0 0 2px var(--adx-card); }
+.adx-stack > *:first-child { margin-left: 0; }
+.adx-stackbox .adx-who { display: grid; line-height: 1.2; }
+.adx-stackbox .adx-name { font-size: 13px; }
+.adx-stack-list[hidden] { display: none !important; }
+.adx-stackbox .adx-name { white-space: normal; overflow: visible; }
+.adx-stack-list { display: grid; gap: 6px; justify-items: start; padding: 10px; border-radius: 12px; background: var(--adx-deep); }
+.adx-sc-one { background: none; box-shadow: none; padding: 0; gap: 10px; }
+.adx-sc-one .adx-who-link { gap: 10px; }
+.adx-sc-one .adx-av { width: 28px; height: 28px; }
+.adx-sc-one .adx-offer-sm::before { content: none; }
+.adx-sc-one .adx-who { display: grid; line-height: 1.2; }
+
+/* the ribbon sits inside a leaderboard table: one full-width row */
+tr.adx-tr > td { padding: 8px 0 !important; border: 0 !important; background: none !important; cursor: default; }
 
 /* ---- chip (match header, wide screens only) and spike-strip tag: kept small, the chart is the game ---- */
 [data-slot="match_header_chip"] { height: 24px; max-height: 24px; overflow: hidden; display: inline-flex; flex: 0 0 auto; }
@@ -160,14 +212,11 @@ tr.adx-tr > td { padding: 8px 0 !important; border: 0 !important; background: no
 @media (max-width: 1024px) { [data-slot="match_header_chip"] { display: none !important; } }
 @media (max-width: 760px) { [data-slot="spike_strip_tag"] { display: none !important; } }
 
-/* ---- lobby feed: the ads stacked, one per line ---- */
-.adx-feed { display: flex; flex-direction: column; gap: 10px; }
-
 /* grid cells that hold an ad (competitions grid, shop) take the whole row */
 .cp-ad, .shop-ad { min-width: 0; grid-column: 1 / -1; }
 
-@media (prefers-reduced-motion: reduce) { .adx-btn { transition: none; } .adx-track { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { .adx-btn, .adx-mcta, .adx-rc { transition: none; } .adx-track { scroll-behavior: auto; } .adx-still-logo { animation: none; } .adx-rtrack { overflow-x: auto; scrollbar-width: none; } }
 
 /* a leaderboard table scrolls sideways on phones: the ad row stays in view at the screen's width */
 :has(> table tr.adx-tr) { container-type: inline-size; }
-tr.adx-tr .adx-row { position: sticky; left: 0; width: 100cqw; max-width: 100%; box-sizing: border-box; }
+tr.adx-tr .adx-slim { position: sticky; left: 0; width: 100cqw; max-width: 100%; box-sizing: border-box; }

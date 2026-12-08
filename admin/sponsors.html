@@ -58,6 +58,9 @@
   .sp-spot:hover { border-color: var(--accent, #2d7ff9); }
   .ad-all { grid-column: 1 / -1; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 2px; }
   .ad-spots-note { grid-column: 1 / -1; margin-top: 4px; }
+  .ad-offer-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  .ad-idea { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: inherit; cursor: pointer; }
+  .ad-idea:hover { border-color: var(--accent, #2d7ff9); }
   .ad-ctas { border: 0; margin: 0 0 12px; padding: 0; }
   .ad-ctas legend { font-weight: 600; margin-bottom: 8px; }
   .ad-cta-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -409,7 +412,7 @@
     const slotName = (k) => (slotDefs.find((x) => x.key === k) || {}).name || k || 'Old placement';
     const slotFormat = (k) => (slotDefs.find((x) => x.key === k) || {}).format || 'card';
     const BUTTONS = ['Learn more', 'Sign up', 'Try it free', 'Download', 'Get offer', 'Shop now', 'Book now', 'Join now', 'Start trading', 'Get funded', 'Contact us', 'Watch now'];
-    const DEFAULT_SPOTS = ['event_banner', 'lobby_strip', 'comp_grid_card', 'result_screen'];
+    const DEFAULT_SPOTS = ['landing_partners', 'lobby_strip', 'comp_grid_card', 'shop_tile', 'leaderboard_header', 'result_screen'];
 
     // One sponsorship = the placements sharing ad_group (archived ones stand alone).
     function groupPlacements(list) {
@@ -441,7 +444,7 @@
           ${canDelete && ['expired', 'archived'].includes(p.lifecycle) ? `<button class="btn btn-sm btn-danger" data-lc="delete" data-pids="${ids}">Delete</button>` : ''}
           <button class="btn btn-sm" data-lc="reminders" data-pids="${p.id}">Reminders</button></div>
         <div class="sp-spots"><span class="muted">Shows in:</span>${tags}</div>
-        <div class="muted">${p.starts_at ? Admin.formatDate(p.starts_at) : 'any time'} to ${p.ends_at ? Admin.formatDate(p.ends_at) : 'open'}${p.headline || p.tagline ? ` · "${esc(p.headline || p.tagline)}"` : ''}${p.cta_text ? ` · button "${esc(p.cta_text)}"` : ''}</div>
+        <div class="muted">${p.starts_at ? Admin.formatDate(p.starts_at) : 'any time'} to ${p.ends_at ? Admin.formatDate(p.ends_at) : 'open'}${p.headline || p.tagline ? ` · "${esc(p.headline || p.tagline)}"` : ''}${p.cta_text ? ` · button "${esc(p.cta_text)}"` : ''}${p.offer ? ` · offer "${esc(p.offer)}"` : ''}</div>
       </div>`;
     }
 
@@ -455,7 +458,7 @@
       const v = p || { slot: null, targets: 'all', weight: 1, status: 'draft', creative: 'logo_tagline_cta', images: [], cta_text: 'Learn more', cta_url: s.link_url || '' };
       const groupSlots = p ? (p.ad_group && p.lifecycle !== 'archived' ? (s.placements || []).filter((x) => x.ad_group === p.ad_group && x.lifecycle !== 'archived') : [p]).map((x) => x.slot) : DEFAULT_SPOTS;
       let images = (v.images || []).slice(0, 5);
-      let tab = p && slotFormat(p.slot) === 'row' ? 'row' : 'feature';
+      let tab = 'ribbon';
       const btnCustom = v.cta_text && !BUTTONS.includes(v.cta_text);
       document.getElementById('adModal')?.remove();
       const m = document.createElement('div');
@@ -467,7 +470,7 @@
           <form class="ad-form" id="adForm" onsubmit="return false">
             <fieldset class="ad-spots"><legend>Where it shows (tick every place; one sponsorship, all spots)</legend>
               <label class="ad-check ad-all"><input type="checkbox" id="spotAll"><span><b>All spots</b> <span class="muted">every place on the site</span></span></label>
-              ${slotDefs.filter((x) => !x.textOnly).map((x) => `<label class="ad-check"><input type="checkbox" name="spot" value="${x.key}" ${groupSlots.includes(x.key) ? 'checked' : ''}><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.where || '')}</span></span></label>`).join('')}
+              ${slotDefs.map((x) => `<label class="ad-check"><input type="checkbox" name="spot" value="${x.key}" ${groupSlots.includes(x.key) ? 'checked' : ''}><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.where || '')}</span></span></label>`).join('')}
               ${p ? '<div class="muted ad-spots-note">Unticking a spot takes the sponsor off it (archived, its stats are kept).</div>' : ''}
             </fieldset>
             <div class="field" hidden><label>Pictures (1 to 5; more than 1 makes a swipe ad)</label>
@@ -480,6 +483,9 @@
               <div class="ad-cta-row">${BUTTONS.map((b, i) => `<label class="ad-cta-opt"><input type="radio" name="plCtaPick" value="${esc(b)}" ${(btnCustom ? false : (v.cta_text || 'Learn more') === b) ? 'checked' : ''} /><span>${esc(b)}</span></label>`).join('')}<label class="ad-cta-opt"><input type="radio" name="plCtaPick" value="__other" ${btnCustom ? 'checked' : ''} /><span>Other…</span></label></div>
               <input id="plCtaText" maxlength="24" value="${esc(btnCustom ? v.cta_text : '')}" placeholder="Your own button text (24 letters max)" ${btnCustom ? '' : 'hidden'} style="margin-top:8px" aria-label="Your own button text" />
             </fieldset>
+            <div class="field ad-offer"><label for="plOffer">Offer (optional) <span class="muted" id="ofCount"></span></label><input id="plOffer" maxlength="28" value="${esc(v.offer || '')}" placeholder="e.g. 50% deposit bonus" />
+              <div class="ad-offer-ideas" aria-label="Examples">${['50% deposit bonus', '30% off all challenges', 'Free 7-day trial', '$0 commission on gold', '20% off with code SPIKE'].map((x) => `<button type="button" class="ad-idea">${x}</button>`).join('')}</div>
+              <div class="muted">Shown under the sponsor's name in the ribbons. Empty: the tier shows instead. Word it the way the sponsor's own site states it; the offer is theirs.</div></div>
             <div class="sp-form">
               <div class="field"><label for="plCtaUrl">Link</label><input id="plCtaUrl" value="${esc(v.cta_url || '')}" placeholder="https://" /><div class="muted">Opens through /go/ with UTM tags. Empty: the sponsor's link.</div></div>
               <div class="field"><label for="plStatus">Status</label><select id="plStatus">${['draft', 'active', 'paused', 'ended'].map((x) => `<option ${x === v.status ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
@@ -497,9 +503,9 @@
             <div id="plCheck"></div>
           </form>
           <section class="ad-preview" aria-label="Preview">
-            <div class="ad-tabs" role="tablist">${[['feature', 'Computer'], ['phone', 'Phone'], ['row', 'Leaderboard row']].map(([k, l]) => `<button type="button" role="tab" class="ad-tab" data-tab="${k}">${l}</button>`).join('')}</div>
+            <div class="ad-tabs" role="tablist">${[['ribbon', 'Ribbon'], ['slim', 'Slim ribbon'], ['feature', 'Lobby top banner'], ['phone', 'Phone']].map(([k, l]) => `<button type="button" role="tab" class="ad-tab" data-tab="${k}">${l}</button>`).join('')}</div>
             <div class="ad-stage" id="adStage"></div>
-            <div class="muted">This is the site's own ad code. "Sponsored by" above the name is always shown, as on Facebook and Instagram: the law requires ads to be marked.</div>
+            <div class="muted">Drawn by the site's own code. "Sponsored by" is always shown: the law requires ads to be marked. With several sponsors in a spot, the ribbon moves; alone, it stands still.</div>
           </section>
         </div></div>`;
       document.body.appendChild(m);
@@ -534,6 +540,7 @@
           ctaText: ctaText(),
           ctaUrl: $('plCtaUrl').value.trim() || s.link_url || '',
           freqCap: $('plFreq').value ? Number($('plFreq').value) : null,
+          offer: $('plOffer').value.trim(),
         };
       };
 
@@ -567,20 +574,23 @@
         const f = read();
         $('hlCount').textContent = `${f.headline.length} / 60`;
         $('bdCount').textContent = `${f.body.length} / 125`;
+        $('ofCount').textContent = `${f.offer.length} / 28`;
         m.querySelectorAll('.ad-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
-        const format = tab === 'phone' ? 'card' : tab;
         const payload = {
-          placementId: 'preview', format, label: 'Sponsored', href: '#',
+          placementId: 'preview', format: 'feature', label: 'Sponsored', href: '#', tier: s.tier || null, offer: f.offer || null,
           sponsor: { name: s.name || 'Advertiser', logoUrl: s.logo_url || null, logoDarkUrl: s.logo_dark_url || null },
           headline: f.headline || null, body: f.body || null, images,
           cta: f.ctaText ? { text: f.ctaText } : { text: 'Learn more' },
         };
-        const width = { phone: 390, card: 360, feature: 760, row: 760 }[tab];
-        $('adStage').innerHTML = `<div class="adx-frame ${tab === 'phone' ? 'adx-as-phone' : ''}" style="width:${width}px">${window.TW && TW.AdRender ? TW.AdRender.html(payload, { page: '' }) : ''}</div>`;
+        const R = window.TW && TW.AdRender;
+        const width = { phone: 390, feature: 760, ribbon: 760, slim: 760 }[tab];
+        const inner = !R ? '' : tab === 'ribbon' ? R.many([payload], 'ribbon', { page: '' }) : tab === 'slim' ? R.many([payload], 'slim', { page: '' }) : tab === 'phone' ? `${R.many([payload], 'ribbon', { page: '' })}<div style="height:12px"></div>${R.html(payload, { page: '' })}` : R.html(payload, { page: '' });
+        $('adStage').innerHTML = `<div class="adx-frame ${tab === 'phone' ? 'adx-as-phone' : ''}" style="width:${width}px;display:grid;gap:12px">${inner}</div>`;
         $('adStage').querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
-        if (window.TW && TW.AdRender) TW.AdRender.wire($('adStage'), { onHide: () => Admin.toast('On the site this hides the ad for that player for 30 days', 'info') });
+        if (window.TW && TW.AdRender) TW.AdRender.wire($('adStage'));
       }
       m.querySelectorAll('.ad-tab').forEach((t) => t.addEventListener('click', () => { tab = t.dataset.tab; preview(); }));
+      m.querySelectorAll('.ad-idea').forEach((b) => b.addEventListener('click', () => { $('plOffer').value = b.textContent; preview(); $('plOffer').focus(); }));
       document.querySelectorAll('input[name="plCtaPick"]').forEach((r) => r.addEventListener('change', () => { $('plCtaText').hidden = ctaPick() !== '__other'; if (!$('plCtaText').hidden) $('plCtaText').focus(); preview(); }));
 
       let t = null;

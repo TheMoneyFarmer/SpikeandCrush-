@@ -31,6 +31,7 @@
 <meta property="og:site_name" content="Spike &amp; Crush" />
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sc_theme")==="light"?"light":"default";d.setAttribute("data-theme",t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/css/palette.css">
+<link rel="stylesheet" href="/css/ads.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -782,11 +783,10 @@ button { font: inherit; }
   </div>
 </section>
 
-<!-- PARTNERS (only shown if real partners exist) -->
-<section class="partners" id="partnersStrip" hidden aria-label="Sponsors">
+<!-- SPONSORS: the sponsor ribbon (admin spot "Landing page"); collapses when there are none -->
+<section class="partners" id="partnersStrip" data-ad-host hidden aria-label="Sponsors">
   <div class="wrap">
-    <p class="eyebrow">Sponsored by</p>
-    <div class="partner-row" id="partnerInner"></div>
+    <div data-slot="landing_partners" data-target="landing" hidden></div>
   </div>
 </section>
 
@@ -1162,20 +1162,6 @@ document.getElementById('cardGrid').innerHTML = CARDS.map(([n, d, k]) => `<artic
   document.getElementById('offerArt').innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#ffce21"/><stop offset=".5" stop-color="#f5a623"/><stop offset="1" stop-color="#ee8e00"/></linearGradient></defs>${coins}<text x="200" y="${222 - 6 * 22 + 6}" fill="#3a2600" font-family="Inter" font-weight="800" font-size="22" text-anchor="middle">500</text></svg>`;
 })();
 
-// ── PARTNERS (real data only: GET /api/stats/broker-partners) ──
-(async function loadPartners() {
-  try {
-    const data = await (await fetch('/api/stats/broker-partners')).json();
-    const partners = (data.partners || []).filter(p => p && p.name);
-    if (!partners.length) return;
-    document.getElementById('partnerInner').innerHTML = partners.map(p => {
-      const logo = p.logoUrl ? `<img src="${esc(p.logoUrl)}" alt="">` : esc(p.name.trim().charAt(0).toUpperCase());
-      return `<div class="partner-item"><span class="partner-logo">${logo}</span><span>${esc(p.name)}</span>${p.tier ? `<span class="partner-tier">${esc(p.tier)}</span>` : ''}</div>`;
-    }).join('');
-    document.getElementById('partnersStrip').hidden = false;
-  } catch (e) { /* stays hidden */ }
-})();
-
 // ── TICKER (GET /api/stats/ticker, static fallback) ──
 (async function () {
   const FALLBACK = [
@@ -1394,5 +1380,7 @@ function countUp(el, target) {
 <script src="/js/how-world.js"></script>
 <script src="js/support-widget.js"></script>
 <script src="/js/live-match.js"></script>
+<script src="/js/ad-render.js"></script>
+<script src="/js/sponsor-slots.js"></script>
 </body>
 </html>

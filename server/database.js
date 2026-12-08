@@ -2609,17 +2609,20 @@ async function lastWaitlistSend(templateKey) {
 
 // ---- sponsor slots: placements, stats, report tokens -------------------------
 
-const PLACEMENT_SELECT_OLD = 'id, sponsor_id, slot, targets, weight, starts_at, ends_at, status, creative, tagline, cta_text, cta_url, sponsor:sponsors!inner(id, name, slug, tagline, logo_url, logo_dark_url, link_url, status, starts_at, ends_at, utm_source, utm_medium, utm_campaign)';
+const PLACEMENT_SELECT_OLD = 'id, sponsor_id, slot, targets, weight, starts_at, ends_at, status, creative, tagline, cta_text, cta_url, sponsor:sponsors!inner(id, name, slug, tagline, logo_url, logo_dark_url, link_url, tier, status, starts_at, ends_at, utm_source, utm_medium, utm_campaign)';
 // Native ads (20261207120000_native_ads.sql) add the picture/headline/text
-// columns. Until that SQL has run the old columns are read, so ads keep showing.
-const PLACEMENT_SELECT = PLACEMENT_SELECT_OLD.replace('cta_url,', 'cta_url, headline, body, images, freq_cap, ad_group,');
+// columns; sponsor offers (20261208120000_sponsor_offers.sql) add "offer".
+// Until each SQL has run, the older columns are read, so sponsors keep showing.
+const PLACEMENT_SELECT_NATIVE = PLACEMENT_SELECT_OLD.replace('cta_url,', 'cta_url, headline, body, images, freq_cap, ad_group,');
+const PLACEMENT_SELECT = PLACEMENT_SELECT_NATIVE.replace('ad_group,', 'ad_group, offer,');
+const PLACEMENT_SELECTS = [PLACEMENT_SELECT, PLACEMENT_SELECT_NATIVE, PLACEMENT_SELECT_OLD];
 let placementSelect = PLACEMENT_SELECT;
-const missingColumn = (e) => /column .* does not exist|headline|freq_cap|ad_group|42703/.test(`${e && e.code} ${e && e.message}`);
+const missingColumn = (e) => /column .* does not exist|headline|freq_cap|ad_group|offer|42703/.test(`${e && e.code} ${e && e.message}`);
 
 async function selectPlacements(build) {
   let { data, error } = await build(placementSelect);
-  if (error && placementSelect !== PLACEMENT_SELECT_OLD && missingColumn(error)) {
-    placementSelect = PLACEMENT_SELECT_OLD;
+  while (error && missingColumn(error) && PLACEMENT_SELECTS.indexOf(placementSelect) < PLACEMENT_SELECTS.length - 1) {
+    placementSelect = PLACEMENT_SELECTS[PLACEMENT_SELECTS.indexOf(placementSelect) + 1];
     ({ data, error } = await build(placementSelect));
   }
   if (error) throw error;

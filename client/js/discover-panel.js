@@ -56,7 +56,7 @@
         <button type="button" class="dp-icon dp-close" aria-label="Close Discover">${ic('close', 18)}</button>
       </header>
       <div class="dp-room" hidden></div>
-      <section class="dp-event" data-slot="event_banner" data-target="discover" aria-label="Event" hidden></section>
+      <section class="dp-event" data-slot="event_banner" data-target="discover" data-layout="ribbon" aria-label="Event" hidden></section>
       <div class="dp-tabs" role="tablist" aria-label="Discover sections">
         <button type="button" role="tab" data-section="friends">Friends</button>
         <button type="button" role="tab" data-section="live">Live now</button>
