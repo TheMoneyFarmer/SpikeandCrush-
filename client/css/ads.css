@@ -60,64 +60,81 @@
 .adx-btn .adx-arrow { display: none; }
 .adx-btn-sm { min-height: 40px; padding: 0 16px; font-size: 13px; }
 
-/* ---- card: lobby feed, competitions grid, result screen, shop ---- */
-.adx-card { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--adx-card); box-shadow: inset 0 0 0 1px var(--adx-hair); height: 100%; }
-.adx-card .adx-media { aspect-ratio: 1.91 / 1; }
-.adx-card .adx-by { padding: 12px 14px 0 16px; }
-.adx-card .adx-text { padding: 8px 16px 0; display: flex; flex-direction: column; gap: 6px; }
-.adx-card .adx-card-btn { margin: auto 16px 16px; margin-top: 14px; }
-.adx-card .adx-text:empty + .adx-card-btn { margin-top: 12px; }
-.adx-bar { display: none; }
+/* ---- banner: every big spot (lobby, competitions, shop, result, pre-match) ----
+   Picture panel left, words, button right. Height comes from the content;
+   nothing stretches. A blurred copy of the picture tints the card. */
+.adx-banner { position: relative; isolation: isolate; display: flex; align-items: stretch; overflow: hidden; border-radius: 14px; background: var(--adx-card); box-shadow: inset 0 0 0 1px var(--adx-hair), 0 1px 0 rgba(255,255,255,.03); transition: transform 220ms cubic-bezier(.2,.7,.2,1), box-shadow 220ms ease; }
+.adx-banner:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(160,182,222,.28), 0 14px 32px -12px rgba(2,6,18,.6); }
+.adx-glow { position: absolute; z-index: -1; left: 0; top: 50%; width: 70%; height: 300%; transform: translateY(-50%); object-fit: cover; filter: blur(48px) saturate(1.6); opacity: .22; pointer-events: none; }
+.adx-banner > .adx-media { flex: 0 0 210px; min-height: 112px; border-right: 1px solid var(--adx-hair); }
+.adx-banner > .adx-media > img, .adx-banner .adx-track { position: absolute; inset: 0; transition: transform 400ms cubic-bezier(.2,.7,.2,1); }
+.adx-banner:hover > .adx-media > img:not(.adx-brand-bg) { transform: scale(1.03); }
+.adx-banner .adx-dots { bottom: 6px; }
 
-/* Phones: a feed post. Name first, the picture square, a full-width button bar under it.
+/* no picture: a panel made from the logo */
+.adx-brand { display: flex; align-items: center; justify-content: center; background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--adx-hue, #F5B83D) 22%, var(--adx-deep)), var(--adx-deep) 70%); }
+.adx-brand > img.adx-brand-bg { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(22px) saturate(1.5) brightness(.75); opacity: .55; }
+.adx-brand-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(closest-side, #000 30%, transparent); -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent); }
+.adx-brand-av { position: relative; width: 60px !important; height: 60px !important; box-shadow: 0 0 0 3px rgba(255,255,255,.14), 0 10px 24px rgba(0,0,0,.45) !important; transition: transform 300ms cubic-bezier(.2,.7,.2,1); }
+.adx-banner:hover .adx-brand-av { transform: scale(1.06); }
+
+.adx-in { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 14px 8px 14px 18px; position: relative; }
+.adx-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.adx-banner .adx-who { flex-direction: column; gap: 1px; }
+.adx-banner .adx-label { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.adx-banner .adx-name { font-size: 14px; }
+.adx-hl { font: 700 19px/1.15 var(--adx-display); letter-spacing: .01em; color: var(--adx-on); text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; background-image: linear-gradient(currentColor, currentColor); background-size: 0 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size 250ms ease; }
+.adx-hl:hover { background-size: 100% 1px; }
+.adx-bd { font-size: 13px; line-height: 1.4; color: var(--adx-mute); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.adx-short .adx-name { font-size: 16px; }
+.adx-banner .adx-btn { min-height: 42px; padding: 0 18px; font-size: 14px; flex: 0 0 auto; border-radius: 11px; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--adx-blue) 70%, transparent); transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease; }
+.adx-banner .adx-btn .adx-arrow { display: inline-block; transition: transform 200ms ease; }
+.adx-banner .adx-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.adx-banner .adx-btn:hover .adx-arrow { transform: translateX(3px); }
+.adx-banner .adx-btn:active { transform: translateY(0) scale(.97); }
+.adx-banner .adx-more { margin-left: 0; }
+.adx-in .adx-pop { top: calc(50% + 22px); right: 8px; }
+
+/* Narrow (phones, side panels): picture on top, the button a full-width bar.
    (.adx-as-phone shows the same in the admin editor's preview.) */
-@media (max-width: 640px) {
-  .adx-card .adx-by { order: -1; padding: 10px 6px 10px 14px; }
-  .adx-card .adx-media { aspect-ratio: 1 / 1; }
-  .adx-card .adx-bar { display: flex; justify-content: space-between; min-height: 46px; padding: 0 14px; background: var(--adx-blue); color: #fff !important; }
-  .adx-card .adx-text { padding: 10px 14px 14px; }
-  .adx-card .adx-card-btn { display: none; }
-  .adx-card .adx-title { font-size: 17px; }
-}
-.adx-as-phone .adx-card .adx-by { order: -1; padding: 10px 6px 10px 14px; }
-.adx-as-phone .adx-card .adx-media { aspect-ratio: 1 / 1; }
-.adx-as-phone .adx-card .adx-bar { display: flex; justify-content: space-between; min-height: 46px; padding: 0 14px; background: var(--adx-blue); color: #fff !important; }
-.adx-as-phone .adx-card .adx-text { padding: 10px 14px 14px; }
-.adx-as-phone .adx-card .adx-card-btn { display: none; }
-.adx-as-phone .adx-card .adx-title { font-size: 17px; }
-
-/* ---- feature: lobby top, discover panel, pre-match, competition page header ---- */
-.adx-feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); border-radius: 16px; overflow: hidden; background: var(--adx-card); box-shadow: inset 0 0 0 1px var(--adx-hair); min-height: 300px; }
-.adx-feature .adx-copy { padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.adx-feature .adx-title { font-size: clamp(26px, 2.6vw, 38px); line-height: 1.02; }
-.adx-feature .adx-body { font-size: 15px; }
-.adx-feature .adx-actions { margin-top: auto; padding-top: 4px; }
-.adx-feature .adx-media { min-height: 100%; }
-.adx-feature .adx-media > img, .adx-feature .adx-track { position: absolute; inset: 0; }
-/* narrow spaces (side panel, phones): picture on top, copy under it */
-@container adx (max-width: 620px) {
-  .adx-feature { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .adx-feature .adx-media { order: -1; aspect-ratio: 1.91 / 1; min-height: 0; }
-  .adx-feature .adx-copy { padding: 14px 16px 16px; gap: 10px; }
-  .adx-feature .adx-title { font-size: 22px; }
+@container adx (max-width: 560px) {
+  .adx-banner { flex-direction: column; }
+  .adx-banner > .adx-media { flex: none; min-height: 0; aspect-ratio: 16 / 5; border-right: 0; border-bottom: 1px solid var(--adx-hair); }
+  .adx-short > .adx-media { aspect-ratio: 16 / 4.5; }
+  .adx-glow { width: 100%; height: 100%; top: 0; transform: none; }
+  .adx-in { flex-wrap: wrap; padding: 12px 6px 14px 14px; }
+  .adx-in .adx-btn { order: 3; flex: 1 0 100%; margin-right: 8px; }
 }
 @media (max-width: 640px) {
-  .adx-feature { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .adx-feature .adx-media { order: -1; aspect-ratio: 1.91 / 1; min-height: 0; }
-  .adx-feature .adx-copy { padding: 14px 16px 16px; gap: 10px; }
-  .adx-feature .adx-title { font-size: 22px; }
+  .adx-banner { flex-direction: column; }
+  .adx-banner > .adx-media { flex: none; min-height: 0; aspect-ratio: 16 / 5; border-right: 0; border-bottom: 1px solid var(--adx-hair); }
+  .adx-short > .adx-media { aspect-ratio: 16 / 4.5; }
+  .adx-glow { width: 100%; height: 100%; top: 0; transform: none; }
+  .adx-in { flex-wrap: wrap; padding: 12px 6px 14px 14px; }
+  .adx-in .adx-btn { order: 3; flex: 1 0 100%; margin-right: 8px; }
 }
-[data-slot="event_banner"], [data-slot="prematch"], [data-slot="lobby_strip"], [data-slot="competition_card"][data-variant="header"], .adx-frame { container: adx / inline-size; }
+.adx-as-phone .adx-banner { flex-direction: column; }
+.adx-as-phone .adx-banner > .adx-media { flex: none; min-height: 0; aspect-ratio: 16 / 5; border-right: 0; }
+.adx-as-phone .adx-short > .adx-media { aspect-ratio: 16 / 4.5; }
+.adx-as-phone .adx-in { flex-wrap: wrap; }
+.adx-as-phone .adx-in .adx-btn { order: 3; flex: 1 0 100%; margin-right: 8px; }
+@media (prefers-reduced-motion: reduce) { .adx-banner, .adx-banner *, .adx-banner > .adx-media > img { transition: none !important; } .adx-banner:hover { transform: none; } }
+[data-slot="event_banner"], [data-slot="prematch"], [data-slot="lobby_strip"], [data-slot="comp_grid_card"], [data-slot="shop_tile"], [data-slot="result_screen"], [data-slot="competition_card"][data-variant="header"], .adx-frame { container: adx / inline-size; }
 
-/* ---- row: a line in a leaderboard ---- */
-.adx-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 12px; background: var(--c-ghost, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--adx-hair); }
-.adx-thumb { width: 48px; height: 48px; border-radius: 10px; overflow: hidden; background: var(--adx-deep); display: inline-flex; align-items: center; justify-content: center; }
-.adx-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.adx-thumb.adx-av { border-radius: 10px; background: #fff; }
-.adx-thumb.adx-av img { width: 80%; height: 80%; object-fit: contain; }
+/* shared: the logo in a ring, and "SPONSORED BY" small above the name */
+.adx-ring { box-shadow: 0 0 0 2px rgba(255,255,255,.14), 0 4px 12px rgba(0,0,0,.35) !important; }
+.adx-row .adx-who, .adx-byline .adx-who { flex-direction: column; gap: 1px; }
+.adx-row .adx-label, .adx-byline .adx-label, .adx-chip .adx-label, .adx-tag .adx-label { font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--adx-mute); }
+
+/* ---- row: a line in a leaderboard, in the banner's look ---- */
+.adx-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px 12px 16px; border-radius: 12px; overflow: hidden; background: radial-gradient(140% 160% at 0% 50%, color-mix(in srgb, var(--adx-hue, #2EE6A6) 10%, var(--adx-card)), var(--adx-card) 60%); box-shadow: inset 0 0 0 1px var(--adx-hair); transition: transform 220ms cubic-bezier(.2,.7,.2,1), box-shadow 220ms ease; }
+.adx-row:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(160,182,222,.28), 0 12px 28px -12px rgba(2,6,18,.6); }
+.adx-row .adx-av { width: 44px; height: 44px; }
 .adx-mid { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.adx-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.adx-sub { font-size: 14px; color: var(--adx-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adx-sub { font: 700 16px/1.2 var(--adx-display); color: var(--adx-on); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adx-row .adx-btn { transition: transform 150ms ease, filter 150ms ease; }
+.adx-row .adx-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.adx-row .adx-btn:active { transform: scale(.97); }
 @media (max-width: 520px) {
   .adx-row { grid-template-columns: auto minmax(0, 1fr); }
   .adx-row .adx-btn { grid-column: 1 / -1; }
@@ -126,29 +143,31 @@
 tr.adx-tr > td { padding: 8px 0 !important; border: 0 !important; background: none !important; cursor: default; }
 
 /* ---- byline: the advertiser line inside a competition card or shop item ---- */
-.adx-byline { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; }
+.adx-byline { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%; }
 .adx-byline .adx-name { font-size: 13px; }
+.adx-byline:hover .adx-name { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- chip (match header, wide screens only) and spike-strip tag: kept small, the chart is the game ---- */
 [data-slot="match_header_chip"] { height: 24px; max-height: 24px; overflow: hidden; display: inline-flex; flex: 0 0 auto; }
-.adx-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 9999px; background: var(--c-ghost, rgba(255,255,255,.06)); }
-.adx-chip img { height: 14px; max-width: 72px; object-fit: contain; }
+.adx-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 9999px; background: var(--c-ghost, rgba(255,255,255,.06)); box-shadow: inset 0 0 0 1px var(--adx-hair); }
+.adx-chip img { height: 16px; width: 16px; border-radius: 50%; object-fit: cover; background: #fff; }
 .adx-chip b { font-size: 11px; }
-.adx-chip .adx-label { font-size: 10px; }
+.adx-chip .adx-label { font-size: 9px; }
 [data-slot="spike_strip_tag"] { margin-left: auto; flex: 0 0 auto; max-height: 100%; overflow: hidden; white-space: nowrap; }
 .adx-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1; color: var(--adx-mute); }
 .adx-tag b { font-weight: 600; color: var(--adx-body); }
-.adx-tag .adx-label { margin-left: 4px; font-size: 10px; }
+.adx-tag .adx-label { font-size: 9px; }
 @media (max-width: 1024px) { [data-slot="match_header_chip"] { display: none !important; } }
 @media (max-width: 760px) { [data-slot="spike_strip_tag"] { display: none !important; } }
 
-/* ---- lobby feed: 2 or 3 cards across the row (one column on phones) ---- */
-.adx-feed { display: grid; grid-template-columns: repeat(var(--adx-cols, 3), minmax(0, 1fr)); gap: var(--gap, 20px); }
-@media (max-width: 900px) { .adx-feed { grid-template-columns: repeat(min(2, var(--adx-cols, 3)), minmax(0, 1fr)); } }
-@media (max-width: 640px) { .adx-feed { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+/* ---- lobby feed: the ads stacked, one per line ---- */
+.adx-feed { display: flex; flex-direction: column; gap: 10px; }
 
-/* grid cells that hold an ad (competitions grid, shop) never push the grid wider */
-.cp-ad, .shop-ad { min-width: 0; }
-@media (max-width: 640px) { .shop-ad { grid-column: 1 / -1; } }
+/* grid cells that hold an ad (competitions grid, shop) take the whole row */
+.cp-ad, .shop-ad { min-width: 0; grid-column: 1 / -1; }
 
 @media (prefers-reduced-motion: reduce) { .adx-btn { transition: none; } .adx-track { scroll-behavior: auto; } }
+
+/* a leaderboard table scrolls sideways on phones: the ad row stays in view at the screen's width */
+:has(> table tr.adx-tr) { container-type: inline-size; }
+tr.adx-tr .adx-row { position: sticky; left: 0; width: 100cqw; max-width: 100%; box-sizing: border-box; }

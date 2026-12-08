@@ -71,13 +71,10 @@
       el.innerHTML = '';
       return;
     }
-    const multi = el.dataset.slot === 'lobby_strip';
-    const shown = multi ? list : list.slice(0, 1);
-    const one = (p) => R().html(p, { page: location.pathname });
-    // The lobby feed: one ad shows as the wide feature card, 2 or more as cards
-    // side by side (3 to a row).
-    if (multi && shown.length === 1) el.innerHTML = one({ ...shown[0], format: 'feature' });
-    else el.innerHTML = multi ? `<div class="adx-feed" style="--adx-cols:${Math.min(3, shown.length)}">${shown.map(one).join('')}</div>` : one(shown[0]);
+    // One ad per spot, the lobby too. The server sends its ads in weighted
+    // order, so the first is this visit's pick; "Hide this ad" brings up the next.
+    const shown = list.slice(0, 1);
+    el.innerHTML = R().html(shown[0], { page: location.pathname });
     if (!el.innerHTML.trim()) { setHidden(el, true); return; }
     setHidden(el, false);
     el.dataset.placements = shown.map((p) => p.placementId).join(',');

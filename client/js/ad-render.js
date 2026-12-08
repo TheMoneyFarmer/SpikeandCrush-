@@ -38,10 +38,6 @@
     return `href="${esc(hrefOf(p, page))}"${out} data-placement="${esc(p.placementId)}"${extra}`;
   }
 
-  function byline(p, { menu = true } = {}) {
-    return `<div class="adx-by">${avatar(p)}<span class="adx-who"><b class="adx-name">${esc(p.sponsor.name)}</b><span class="adx-label">${esc(p.label || 'Sponsored')}</span></span>${menu && !p.internal ? `<button type="button" class="adx-more" data-adx-menu aria-label="Ad options" aria-expanded="false">${DOTS}</button>` : ''}</div>`;
-  }
-
   // One picture, a swipe set (2 to 5) or, with none uploaded, the logo large.
   function media(p, page) {
     const imgs = (p.images || []).filter(Boolean);
@@ -67,37 +63,44 @@
   function html(p, { page = location.pathname } = {}) {
     if (!p || !p.sponsor) return '';
     const f = p.format || 'card';
-    const title = p.headline ? `<a class="adx-title" ${linkAttrs(p, page, ' tabindex="-1"')}>${esc(p.headline)}</a>` : '';
-    const body = p.body ? `<p class="adx-body">${esc(p.body)}</p>` : '';
     const id = esc(p.placementId);
     switch (f) {
-      case 'feature':
-        return `<article class="adx adx-feature" data-adx="${id}">
-          <div class="adx-copy">${byline(p)}${title}${body}<div class="adx-actions">${cta(p, page, 'adx-cta adx-btn')}</div></div>
-          ${media(p, page)}</article>`;
-      case 'row': {
-        const img = (p.images || [])[0];
-        const thumb = img ? `<span class="adx-thumb"><img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>` : avatar(p, 'adx-thumb');
-        return `<article class="adx adx-row" data-adx="${id}">${thumb}
-          <div class="adx-mid"><div class="adx-line"><b class="adx-name">${esc(p.sponsor.name)}</b><span class="adx-label">${esc(p.label || 'Sponsored')}</span></div>${p.headline ? `<span class="adx-sub">${esc(p.headline)}</span>` : ''}</div>
-          ${cta(p, page, 'adx-cta adx-btn adx-btn-sm')}</article>`;
+      // Card and feature are one design, the banner: the advertiser's logo
+      // panel on the left (small logo in a ring on a blurred copy of itself
+      // over a chart grid), "Sponsored by" + name, the words, one button.
+      // Missing words draw nothing, so the banner stays short.
+      case 'card':
+      case 'feature': {
+        const logo = logoSrc(p);
+        const words = `${p.headline ? `<a class="adx-hl" ${linkAttrs(p, page, ' tabindex="-1"')}>${esc(p.headline)}</a>` : ''}${p.body ? `<span class="adx-bd">${esc(p.body)}</span>` : ''}`;
+        const menu = p.internal ? '' : `<button type="button" class="adx-more" data-adx-menu aria-label="Ad options" aria-expanded="false">${DOTS}</button>`;
+        const panel = `<a class="adx-media adx-brand" style="--adx-hue:${hue(p.sponsor.name)}" ${linkAttrs(p, page, ' tabindex="-1" aria-hidden="true"')}>
+            ${logo ? `<img class="adx-brand-bg" src="${esc(logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+            <span class="adx-brand-grid"></span>${avatar(p, 'adx-av adx-brand-av')}</a>`;
+        return `<article class="adx adx-banner${p.headline || p.body ? '' : ' adx-short'}" data-adx="${id}">
+          ${logo ? `<img class="adx-glow" src="${esc(logo)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+          ${panel}
+          <div class="adx-in"><div class="adx-txt"><div class="adx-by"><span class="adx-who"><span class="adx-label">${esc(p.label || 'Sponsored')} by</span><b class="adx-name">${esc(p.sponsor.name)}</b></span></div>${words}</div>
+          ${cta(p, page, 'adx-cta adx-btn')}${menu}</div></article>`;
       }
+      // A leaderboard line: the banner's look in one row (logo ring,
+      // "Sponsored by" + name, headline, one button).
+      case 'row':
+        return `<article class="adx adx-row" data-adx="${id}">${avatar(p, 'adx-av adx-ring')}
+          <div class="adx-mid"><span class="adx-who"><span class="adx-label">${esc(p.label || 'Sponsored')} by</span><b class="adx-name">${esc(p.sponsor.name)}</b></span>${p.headline ? `<span class="adx-sub">${esc(p.headline)}</span>` : ''}</div>
+          ${cta(p, page, 'adx-cta adx-btn adx-btn-sm')}</article>`;
       case 'byline':
-        return `<a class="adx adx-byline" ${linkAttrs(p, page)}>${avatar(p, 'adx-av adx-av-sm')}<span class="adx-who"><b class="adx-name">${esc(p.sponsor.name)}</b><span class="adx-label">${esc(p.label || 'Sponsored')}</span></span></a>`;
+        return `<a class="adx adx-byline" ${linkAttrs(p, page)}>${avatar(p, 'adx-av adx-av-sm adx-ring')}<span class="adx-who"><span class="adx-label">${esc(p.label || 'Sponsored')} by</span><b class="adx-name">${esc(p.sponsor.name)}</b></span></a>`;
       case 'chip': {
         const src = logoSrc(p);
-        return `<a class="adx adx-chip" ${linkAttrs(p, page)}>${src ? `<img src="${esc(src)}" alt="${esc(p.sponsor.name)}" loading="lazy" referrerpolicy="no-referrer">` : `<b>${esc(p.sponsor.name)}</b>`}<span class="adx-label">${esc(p.label || 'Sponsored')}</span></a>`;
+        return `<a class="adx adx-chip" ${linkAttrs(p, page)}><span class="adx-label">${esc(p.label || 'Sponsored')} by</span>${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<b>${esc(p.sponsor.name)}</b></a>`;
       }
       case 'tag':
-        return `<a class="adx adx-tag" ${linkAttrs(p, page)}>Spike alerts by <b>${esc(p.sponsor.name)}</b><span class="adx-label">${esc(p.label || 'Sponsored')}</span></a>`;
+        return `<a class="adx adx-tag" ${linkAttrs(p, page)}>Spike alerts · <span class="adx-label">${esc(p.label || 'Sponsored')} by</span> <b>${esc(p.sponsor.name)}</b></a>`;
       case 'text':
         return '';
-      default: // card
-        return `<article class="adx adx-card" data-adx="${id}">
-          ${media(p, page)}${byline(p)}
-          ${cta(p, page, 'adx-cta adx-bar')}
-          <div class="adx-text">${title}${body}</div>
-          ${cta(p, page, 'adx-cta adx-btn adx-card-btn')}</article>`;
+      default:
+        return html({ ...p, format: 'card' }, { page });
     }
   }
 

@@ -53,6 +53,15 @@
   .ad-form .field { margin: 0; }
   .ad-spots { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .ad-spots legend { font-weight: 600; margin-bottom: 8px; }
+  .ad-ctas { border: 0; margin: 0 0 12px; padding: 0; }
+  .ad-ctas legend { font-weight: 600; margin-bottom: 8px; }
+  .ad-cta-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ad-cta-opt { position: relative; cursor: pointer; }
+  .ad-cta-opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .ad-cta-opt span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); font-weight: 600; font-size: 13px; transition: background 150ms ease, border-color 150ms ease, color 150ms ease; }
+  .ad-cta-opt:hover span { border-color: var(--accent, #2d7ff9); }
+  .ad-cta-opt input:checked + span { background: var(--accent, #2d7ff9); border-color: var(--accent, #2d7ff9); color: #fff; }
+  .ad-cta-opt input:focus-visible + span { outline: 2px solid var(--accent, #2d7ff9); outline-offset: 2px; }
   .ad-check { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; cursor: pointer; }
   .ad-check input { margin-top: 2px; }
   .ad-pics { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
@@ -394,7 +403,7 @@
     // ---- ads: one ad (pictures, headline, text, button) shown in one or more spots ----
     const slotName = (k) => (slotDefs.find((x) => x.key === k) || {}).name || k || 'Old placement';
     const slotFormat = (k) => (slotDefs.find((x) => x.key === k) || {}).format || 'card';
-    const BUTTONS = ['Learn more', 'Try it free', 'Sign up', 'Get offer', 'Start now', 'Shop now', 'Play now', 'Get funded'];
+    const BUTTONS = ['Learn more', 'Sign up', 'Try it free', 'Download', 'Get offer', 'Shop now', 'Book now', 'Join now', 'Start trading', 'Get funded', 'Contact us', 'Watch now'];
     const DEFAULT_SPOTS = ['event_banner', 'lobby_strip', 'comp_grid_card', 'result_screen'];
 
     function placementCard(p) {
@@ -425,7 +434,7 @@
       const v = p || { slot: null, targets: 'all', weight: 1, status: 'draft', creative: 'logo_tagline_cta', images: [], cta_text: 'Learn more', cta_url: s.link_url || '' };
       const siblings = p && p.ad_group ? (s.placements || []).filter((x) => x.ad_group === p.ad_group && x.id !== p.id) : [];
       let images = (v.images || []).slice(0, 5);
-      let tab = p ? slotFormat(p.slot) : 'phone';
+      let tab = p && slotFormat(p.slot) === 'row' ? 'row' : 'feature';
       const btnCustom = v.cta_text && !BUTTONS.includes(v.cta_text);
       document.getElementById('adModal')?.remove();
       const m = document.createElement('div');
@@ -436,19 +445,21 @@
         <div class="ad-body">
           <form class="ad-form" id="adForm" onsubmit="return false">
             ${p ? `<div class="muted">Shows in: <b>${esc(slotName(p.slot))}</b>${siblings.length ? ` and ${siblings.length} other spot${siblings.length === 1 ? '' : 's'} (${siblings.map((x) => esc(slotName(x.slot))).join(', ')})` : ''}</div>
-              ${siblings.length ? '<label class="ad-check"><input type="checkbox" id="plGroup" checked> Use these pictures and words in its other spots too</label>' : ''}`
+              ${siblings.length ? '<label class="ad-check"><input type="checkbox" id="plGroup" checked> Use these words and this button in its other spots too</label>' : ''}`
               : `<fieldset class="ad-spots"><legend>Where it shows (tick any; each spot gets the right shape)</legend>
                 ${slotDefs.filter((x) => !x.textOnly).map((x) => `<label class="ad-check"><input type="checkbox" name="spot" value="${x.key}" ${DEFAULT_SPOTS.includes(x.key) ? 'checked' : ''}><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.where || '')}</span></span></label>`).join('')}
               </fieldset>`}
-            <div class="field"><label>Pictures (1 to 5; more than 1 makes a swipe ad)</label>
+            <div class="field" hidden><label>Pictures (1 to 5; more than 1 makes a swipe ad)</label>
               <div class="ad-pics" id="adPics"></div>
               <div class="muted">JPG, PNG or WebP, 2 MB each. Use at least 1200 px wide; the picture is cropped wide on computers and square on phones, so keep the subject in the middle. No picture: the logo is shown large.</div>
               <input type="file" id="adPicFile" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
             <div class="field"><label for="plHeadline">Headline <span class="muted" id="hlCount"></span></label><input id="plHeadline" maxlength="60" value="${esc(v.headline || v.tagline || '')}" placeholder="Spot the spike before the crowd does." /></div>
             <div class="field"><label for="plBody">Text <span class="muted" id="bdCount"></span></label><textarea id="plBody" maxlength="125" rows="2" placeholder="One or two short sentences.">${esc(v.body || '')}</textarea></div>
+            <fieldset class="ad-ctas"><legend>Button (pick one)</legend>
+              <div class="ad-cta-row">${BUTTONS.map((b, i) => `<label class="ad-cta-opt"><input type="radio" name="plCtaPick" value="${esc(b)}" ${(btnCustom ? false : (v.cta_text || 'Learn more') === b) ? 'checked' : ''} /><span>${esc(b)}</span></label>`).join('')}<label class="ad-cta-opt"><input type="radio" name="plCtaPick" value="__other" ${btnCustom ? 'checked' : ''} /><span>Other…</span></label></div>
+              <input id="plCtaText" maxlength="24" value="${esc(btnCustom ? v.cta_text : '')}" placeholder="Your own button text (24 letters max)" ${btnCustom ? '' : 'hidden'} style="margin-top:8px" aria-label="Your own button text" />
+            </fieldset>
             <div class="sp-form">
-              <div class="field"><label for="plCtaPick">Button</label><select id="plCtaPick">${BUTTONS.map((b) => `<option ${b === v.cta_text ? 'selected' : ''}>${b}</option>`).join('')}<option value="__other" ${btnCustom ? 'selected' : ''}>Other…</option></select>
-                <input id="plCtaText" maxlength="24" value="${esc(btnCustom ? v.cta_text : '')}" placeholder="Button text (24 max)" ${btnCustom ? '' : 'hidden'} style="margin-top:6px" /></div>
               <div class="field"><label for="plCtaUrl">Link</label><input id="plCtaUrl" value="${esc(v.cta_url || '')}" placeholder="https://" /><div class="muted">Opens through /go/ with UTM tags. Empty: the sponsor's link.</div></div>
               <div class="field"><label for="plStatus">Status</label><select id="plStatus">${['draft', 'active', 'paused', 'ended'].map((x) => `<option ${x === v.status ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
               <div class="field"><label for="plFreq">Max per player per day</label><input type="number" min="1" max="50" id="plFreq" value="${v.freq_cap || ''}" placeholder="No limit" /></div>
@@ -465,9 +476,9 @@
             <div id="plCheck"></div>
           </form>
           <section class="ad-preview" aria-label="Preview">
-            <div class="ad-tabs" role="tablist">${[['phone', 'Phone feed'], ['card', 'Card'], ['feature', 'Lobby feature'], ['row', 'Leaderboard row']].map(([k, l]) => `<button type="button" role="tab" class="ad-tab" data-tab="${k}">${l}</button>`).join('')}</div>
+            <div class="ad-tabs" role="tablist">${[['feature', 'Computer'], ['phone', 'Phone'], ['row', 'Leaderboard row']].map(([k, l]) => `<button type="button" role="tab" class="ad-tab" data-tab="${k}">${l}</button>`).join('')}</div>
             <div class="ad-stage" id="adStage"></div>
-            <div class="muted">This is the site's own ad code. "Sponsored" under the name is always shown, as on Facebook and Instagram: the law requires ads to be marked.</div>
+            <div class="muted">This is the site's own ad code. "Sponsored by" above the name is always shown, as on Facebook and Instagram: the law requires ads to be marked.</div>
           </section>
         </div></div>`;
       document.body.appendChild(m);
@@ -477,7 +488,8 @@
       document.addEventListener('keydown', onKey);
       m.addEventListener('click', (e) => { if (e.target === m) close(); });
 
-      const ctaText = () => ($('plCtaPick').value === '__other' ? $('plCtaText').value.trim() : $('plCtaPick').value);
+      const ctaPick = () => (document.querySelector('input[name="plCtaPick"]:checked') || {}).value || 'Learn more';
+      const ctaText = () => (ctaPick() === '__other' ? $('plCtaText').value.trim() : ctaPick());
       const spots = () => (p ? [p.slot] : [...m.querySelectorAll('input[name=spot]:checked')].map((x) => x.value));
       const read = () => {
         const st = $('plStart').value;
@@ -543,7 +555,7 @@
         if (window.TW && TW.AdRender) TW.AdRender.wire($('adStage'), { onHide: () => Admin.toast('On the site this hides the ad for that player for 30 days', 'info') });
       }
       m.querySelectorAll('.ad-tab').forEach((t) => t.addEventListener('click', () => { tab = t.dataset.tab; preview(); }));
-      $('plCtaPick').addEventListener('change', () => { $('plCtaText').hidden = $('plCtaPick').value !== '__other'; preview(); });
+      document.querySelectorAll('input[name="plCtaPick"]').forEach((r) => r.addEventListener('change', () => { $('plCtaText').hidden = ctaPick() !== '__other'; if (!$('plCtaText').hidden) $('plCtaText').focus(); preview(); }));
 
       let t = null;
       const check = () => {
@@ -767,8 +779,6 @@
         box.innerHTML = `<b>Ads on the site: ${st.enabled ? 'on' : 'off'}</b>
           <span class="muted">${st.enabled ? 'Scheduled ads show where they are live.' : 'Every ad spot is empty across the site, whatever is scheduled.'}</span>
           <span style="flex:1"></span>
-          <label class="field" style="margin:0;display:flex;align-items:center;gap:8px"><span class="muted">Lobby feed cards at once</span><input type="number" id="spTiles" min="1" max="12" value="${st.maxTiles}" style="width:70px" ${st.canEdit ? '' : 'disabled'} /></label>
-          ${st.canEdit ? `<button class="btn" id="spTilesSave">Save</button>` : ''}
           ${st.canEdit ? `<button class="btn ${st.enabled ? '' : 'btn-primary'}" id="spToggle">${st.enabled ? 'Turn all ads off' : 'Turn ads on'}</button>` : ''}`;
         document.getElementById('spTilesSave')?.addEventListener('click', async () => {
           const n = Number(document.getElementById('spTiles').value);
