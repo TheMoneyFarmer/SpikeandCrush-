@@ -27,7 +27,7 @@
   --r-btn: 11px;
   --r-chip: 6px;
 
-  --page-max: 1376px;
+  --page-max: 2496px; /* fills big desktop screens edge to edge (was 1376px, which left empty sides above a laptop width) */
   --page-pad: 32px;
   --gap: 20px;
   --touch: 44px;

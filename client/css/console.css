@@ -159,7 +159,7 @@ html:root .modal, html:root .modal-content, html:root .drawer-panel {
 #twNav { position: sticky; top: 0; z-index: 1000; background: var(--c-nav);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--c-hair); }
 body.lb-page #twNav { margin: 0 calc(-1 * var(--page-pad, 32px)); }
-.cn-bar { max-width: 1376px; margin: 0 auto; height: 64px; padding: 0 max(24px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 28px; font-family: var(--c-font); }
+.cn-bar { max-width: 2560px; margin: 0 auto; height: 64px; padding: 0 max(24px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 28px; font-family: var(--c-font); }
 .cn-logo { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
 .cn-logo .s { color: var(--c-spike); } .cn-logo .c { color: var(--c-crush); } .cn-logo .a { color: var(--c-on); font-weight: 300; margin: 0 1px; }
 .cn-links { display: flex; gap: 2px; flex: 1; min-width: 0; }

@@ -22,7 +22,7 @@ body[data-page="lobby"] { background: radial-gradient(60% 55% at 50% 34%, color-
 .lu-lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-mute); }
 
 .lu {
-  position: relative; max-width: 1440px; margin: 0 auto; box-sizing: border-box;
+  position: relative; max-width: 2560px; margin: 0 auto; box-sizing: border-box;
   padding: 16px 32px 24px; color: var(--c-on);
   display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 14px;
   grid-template-areas: "top" "line" "spons" "dock";
