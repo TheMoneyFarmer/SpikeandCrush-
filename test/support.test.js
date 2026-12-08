@@ -270,7 +270,8 @@ test('every screen quotes the same rules', () => {
   const m = require('../server/marginRules');
   const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
   const lobby = read('client/lobby.html');
-  assert.ok(lobby.includes(`Leverage ${m.LEVERAGE}:1`) && lobby.includes(`Max ${GAME_RULES.MAX_POSITIONS} positions`) && lobby.includes(`Margin call ${m.MARGIN_CALL_LEVEL}%`) && lobby.includes(`Stop out ${m.STOP_OUT_LEVEL}%`));
+  // The waiting room's rules dock (filled from the match, these are the defaults it shows first).
+  assert.ok(lobby.includes(`id="luLeverage">${m.LEVERAGE}:1<`) && lobby.includes(`id="luPositions">Up to ${GAME_RULES.MAX_POSITIONS}<`) && lobby.includes(`id="luMargin">${m.MARGIN_CALL_LEVEL}% / ${m.STOP_OUT_LEVEL}%<`));
   const tip = read('client/js/help-tooltips.js');
   assert.ok(tip.includes(`${m.LEVERAGE}:1 leverage`) && tip.includes(`At ${m.MARGIN_CALL_LEVEL}%`) && tip.includes(`At ${m.STOP_OUT_LEVEL}%`));
   assert.ok(!/max="10"/.test(read('client/game.html')), 'no lot cap on the custom lot box');

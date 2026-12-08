@@ -1,116 +1,158 @@
-/* Lobby, Versus layout (chosen 2026-11-10). Traders line up as tall cards,
-   your opening hand sits in a dock below with Start war, chat on the side.
+/* Lobby, Line-up layout (chosen 2026-12-08). Traders stand side by side on a
+   lit stage over a quiet candle chart; empty seats scan until someone joins.
+   One dock holds your opening hand, the match rules and the start button.
+   Chat opens as a panel from the top bar (always shown on a phone).
    The 5-second countdown overlay shows the match rules. Palette tokens from
    css/palette.css. */
 
-body[data-page="lobby"] { background: radial-gradient(70% 55% at 50% 30%, color-mix(in srgb, var(--c-blue) 22%, var(--c-canvas)) 0%, var(--c-canvas) 70%) fixed, var(--c-canvas); }
+body[data-page="lobby"] { background: radial-gradient(60% 55% at 50% 34%, color-mix(in srgb, var(--c-blue) 30%, var(--c-canvas)) 0%, var(--c-canvas) 72%) fixed, var(--c-canvas); }
 
-.vs-wrap {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 16px 28px 32px;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  grid-template-areas:
-    "top top"
-    "head chat"
-    "fighters chat"
-    "dock dock";
-  column-gap: 28px;
-  row-gap: 22px;
-  color: var(--c-on);
-}
-.vs-lbl { font-size: 12px; font-weight: 500; color: var(--c-mute); }
 .vs-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  border: 1px solid var(--c-hair-2);
-  background: transparent;
-  color: var(--c-on);
-  font: 500 13px var(--c-font);
-  cursor: pointer;
-  white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 16px; border-radius: 9999px;
+  border: 1px solid var(--c-hair-2); background: color-mix(in srgb, var(--c-canvas) 55%, transparent); color: var(--c-on);
+  font: 600 13px var(--c-font); cursor: pointer; white-space: nowrap;
+  transition: transform 160ms var(--c-ease), border-color 160ms, background 160ms;
 }
-.vs-pill:hover { border-color: var(--c-on); }
-.vs-pill:focus-visible, .vs-cta:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
-.vs-pill.hidden, .vs-cta.hidden { display: none; }
+.vs-pill:hover { border-color: var(--c-on); transform: translateY(-1px); }
+.vs-pill:active { transform: translateY(1px) scale(0.98); }
+.vs-pill:focus-visible, .lu-cta:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.vs-pill.hidden, .lu-cta.hidden { display: none; }
+.lu-pill-sm { min-height: 30px; padding: 0 12px; font-size: 12px; }
+.lu-lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-mute); }
 
-/* top row: room code, share, leave */
-.vs-top { grid-area: top; display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.vs-room { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.vs-code { font-size: 18px; letter-spacing: 0.16em; }
-.vs-leave { margin-left: auto; min-width: 200px; }
-.vs-leave .btn { min-height: 36px; border-radius: 9999px; }
-
-/* heading */
-.vs-head { grid-area: head; text-align: center; }
-.vs-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-mute); }
-.vs-meta .instrument-chip { margin: 0 2px; }
-.vs-title { margin: 10px 0 0; font-weight: 300; font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -0.015em; }
-.vs-rules { margin-top: 6px; font-size: 12px; color: var(--c-mute); }
-.vs-timer { margin-top: 10px; min-height: 20px; font-size: 14px; color: #9cc4ff; }
-
-/* the lineup */
-.vs-fighters { grid-area: fighters; list-style: none; margin: 0; padding: 8px 0 4px; display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
-.vs-fighter {
-  position: relative;
-  width: 188px;
-  height: 284px;
-  box-sizing: border-box;
-  padding: 16px;
-  border-radius: 14px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  text-align: center;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c-blue) 14%, var(--c-elev)), var(--c-deep));
-  box-shadow: inset 0 0 0 1px var(--c-hair);
+.lu {
+  position: relative; max-width: 1440px; margin: 0 auto; box-sizing: border-box;
+  padding: 16px 32px 24px; color: var(--c-on);
+  display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 14px;
+  grid-template-areas: "top" "line" "spons" "dock";
+  isolation: isolate;
 }
-.vs-fighter.is-you { box-shadow: inset 0 0 0 2px var(--c-blue); transform: translateY(-8px); }
-.vs-glow { position: absolute; left: -20%; right: -20%; top: -12%; height: 70%; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); opacity: 0.35; pointer-events: none; }
-.vs-av { position: absolute; left: 50%; top: 48px; transform: translateX(-50%) scale(1.4); transform-origin: 50% 0; }
-.vs-name { position: relative; font-weight: 600; font-size: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vs-tier { position: relative; font-size: 12px; color: var(--c-mute); }
-.vs-ready { position: relative; margin-top: 8px; padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; background: var(--c-ghost); color: var(--c-mute); }
-.vs-ready.is-ready { background: color-mix(in srgb, var(--c-spike) 18%, transparent); color: var(--c-spike); }
-.vs-fighter.is-open { justify-content: center; gap: 10px; background: color-mix(in srgb, var(--c-canvas) 50%, transparent); box-shadow: none; border: 1.5px dashed var(--c-hair-2); }
-.vs-q { font-size: 44px; color: var(--c-mute); opacity: 0.5; }
-
-/* dock: hand, then the start button */
-.vs-dock {
-  grid-area: dock;
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 260px;
-  align-items: center;
-  gap: 32px;
-  padding: 20px 24px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--c-deep) 85%, transparent);
-  box-shadow: inset 0 0 0 1px var(--c-hair);
+.lu-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.lu-chart { position: absolute; left: 0; top: 190px; width: 100%; height: 240px; opacity: 0.16; }
+.lu-floor {
+  position: absolute; left: -10%; right: -10%; top: 380px; height: 260px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c-link) 12%, transparent) 0 1px, transparent 1px 80px), repeating-linear-gradient(0deg, color-mix(in srgb, var(--c-link) 12%, transparent) 0 1px, transparent 1px 40px);
+  transform: perspective(520px) rotateX(62deg); transform-origin: top;
+  -webkit-mask: linear-gradient(180deg, #000, transparent 85%); mask: linear-gradient(180deg, #000, transparent 85%);
 }
-.vs-hand-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.vs-hand-title { font-weight: 600; font-size: 16px; }
-.vs-hand { justify-content: center; }
-.vs-hand .sc-card { --cw: 112px; --ch: 158px; }
-.vs-actions { display: flex; flex-direction: column; gap: 10px; }
-.vs-cta { min-height: 56px; border: 0; border-radius: 9999px; background: var(--c-blue); color: #fff; font: 600 17px var(--c-font); cursor: pointer; }
-.vs-cta:disabled { opacity: 0.6; cursor: default; }
-.vs-note { text-align: center; }
 
-/* chat */
-.vs-chat { grid-area: chat; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 16px; border-radius: 14px; background: color-mix(in srgb, var(--c-elev) 80%, transparent); box-shadow: inset 0 0 0 1px var(--c-hair); align-self: start; }
-.vs-chat-title { font-weight: 600; font-size: 14px; }
-.vs-chat .chat-log { max-height: 260px; min-height: 120px; overflow-y: auto; font-size: 13px; line-height: 1.45; }
-.vs-chat .chat-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.vs-chat .chat-presets .vs-pill { min-height: 32px; font-size: 12px; padding: 0 12px; }
+/* top: what this war is, and the matchmaking clock */
+.lu-top { grid-area: top; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.lu-title { min-width: 0; }
+.lu-eyebrow { display: flex; flex-wrap: wrap; gap: 6px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-mute); }
+.lu-h1 { margin: 6px 0 10px; font-weight: 300; font-size: clamp(34px, 3.6vw, 50px); line-height: 1; letter-spacing: -0.03em; }
+.lu-mkts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lu-chip { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 9999px; font: 600 12px var(--c-font); letter-spacing: 0.02em; background: var(--c-ghost); box-shadow: inset 0 0 0 1px var(--c-hair); }
+.vs-mode-rules { margin-top: 10px; display: flex; flex-direction: column; gap: 3px; font: 500 12px/1.4 var(--c-font); color: var(--c-mute); }
+.vs-mode-rules b { color: var(--c-gold); font-weight: 600; }
+.lu-side { display: grid; gap: 10px; justify-items: end; flex: none; }
+.lu-mm { display: flex; align-items: center; gap: 16px; padding: 12px 18px 12px 12px; border-radius: 16px; background: color-mix(in srgb, var(--c-deep) 70%, transparent); box-shadow: inset 0 0 0 1px var(--c-hair-2); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.lu-ring { --p: 0; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; flex: none; background: conic-gradient(var(--c-blue) calc(var(--p) * 360deg), var(--c-ghost-2) 0); transition: background 400ms linear; }
+.lu-ring::before { content: ""; grid-area: 1 / 1; width: 48px; height: 48px; border-radius: 50%; background: var(--c-deep); }
+.lu-ring span { grid-area: 1 / 1; position: relative; font-size: 14px; font-weight: 600; }
+.lu-count { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lu-sub { font-size: 12px; color: var(--c-mute); min-height: 16px; }
+.lu-room { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.lu-code { font-size: 13px; color: var(--c-mute); margin-right: 2px; }
+.lu-code b { color: var(--c-on); font-size: 15px; letter-spacing: 0.14em; margin-left: 4px; }
+.lu-unread[hidden] { display: none; }
+.lu-unread { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-crush); color: #fff; font-size: 11px; display: inline-grid; place-items: center; }
+.lu-leave { position: relative; }
+.lu-confirm { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 260px; padding: 14px; border-radius: 14px; background: var(--c-elev); box-shadow: 0 20px 40px var(--c-shadow), inset 0 0 0 1px var(--c-hair-2); display: grid; gap: 10px; }
+.lu-confirm p { margin: 0; font-size: 13px; color: var(--c-body); }
+.lu-confirm div { display: flex; gap: 8px; }
+.lu-confirm .vs-pill { flex: 1; }
+.lu-danger { background: var(--c-crush); border-color: var(--c-crush); color: #fff; }
+
+/* the line-up */
+.lu-line { grid-area: line; list-style: none; margin: 0; padding: 8px 0 2px; display: flex; justify-content: center; align-items: flex-end; gap: 20px; }
+.lu-bn {
+  --pc: var(--c-blue);
+  position: relative; flex: 0 1 228px; min-width: 0; height: 284px; box-sizing: border-box;
+  padding: 18px 14px 20px; border-radius: 20px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 40%, transparent), color-mix(in srgb, var(--c-canvas) 92%, transparent) 64%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 55%, transparent), 0 30px 60px -26px color-mix(in srgb, var(--pc) 70%, transparent);
+}
+.lu-bn.is-you { height: 304px; box-shadow: inset 0 0 0 2px var(--pc), 0 30px 70px -22px var(--pc); }
+.lu-bn.is-new { animation: lu-rise 700ms var(--c-ease); }
+@keyframes lu-rise { from { transform: translateY(28px); filter: brightness(1.8); } }
+.lu-av { margin: 4px 0 auto; transform: scale(1.5); transform-origin: 50% 0; }
+.lu-nm { font-weight: 700; font-size: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-meta { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 13px; }
+.lu-tier { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--c-ghost-2); }
+.lu-stat { font-size: 12px; color: var(--c-body); }
+.lu-stat b { color: var(--c-on); font-size: 14px; }
+.lu-st { margin-top: 6px; padding: 6px 12px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; background: var(--c-ghost-2); color: var(--c-mute); }
+.lu-st.is-ready { background: color-mix(in srgb, var(--c-spike) 18%, transparent); color: var(--c-spike); }
+.lu-plate { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--pc); }
+.lu-bn.is-open { justify-content: center; gap: 12px; background: color-mix(in srgb, var(--c-canvas) 45%, transparent); box-shadow: none; border: 1.5px dashed var(--c-hair-2); }
+.lu-q { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed var(--c-hair-2); font-size: 32px; font-weight: 300; color: var(--c-mute); }
+.lu-searching { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-mute); }
+.lu-searching::after { content: ""; animation: lu-dots 1.4s steps(4) infinite; }
+@keyframes lu-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.lu-scan { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lu-scan::after { content: ""; position: absolute; left: 0; right: 0; height: 40%; top: -40%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--c-link) 16%, transparent), transparent); animation: lu-scan 2.4s linear infinite; }
+@keyframes lu-scan { to { top: 100%; } }
+
+/* newest chat line over the stage */
+.lu-toast { position: absolute; left: 32px; top: 430px; z-index: 3; max-width: 320px; padding: 8px 12px; border-radius: 12px; font-size: 13px; background: color-mix(in srgb, var(--c-deep) 88%, transparent); box-shadow: inset 0 0 0 1px var(--c-hair-2); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transform: translateY(8px); transition: opacity 300ms, transform 300ms var(--c-ease); pointer-events: none; }
+.lu-toast.show { opacity: 1; transform: none; }
+.lu.chat-open .lu-toast { display: none; }
+
+.lu-spons { grid-area: spons; min-width: 0; }
+
+/* the dock: hand · match rules · start */
+.lu-dock {
+  grid-area: dock; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(240px, auto); gap: 28px; align-items: center;
+  padding: 12px 22px; border-radius: 22px;
+  background: color-mix(in srgb, var(--c-deep) 78%, transparent); box-shadow: inset 0 0 0 1px var(--c-hair-2);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.lu-hand-col { min-width: 0; }
+.lu-dock-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.vs-hand { justify-content: flex-start; }
+.vs-hand .sc-card { --cw: 92px; --ch: 129px; }
+.lu-intel { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; align-self: stretch; align-content: center; padding-left: 26px; border-left: 1px solid var(--c-hair); }
+.lu-intel div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding-bottom: 7px; border-bottom: 1px solid var(--c-hair); }
+.lu-intel dt { color: var(--c-body); }
+.lu-intel dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.lu-go { display: grid; gap: 10px; justify-items: stretch; }
+.lu-cta {
+  position: relative; overflow: hidden; min-height: 58px; padding: 0 26px; border: 0; border-radius: 9999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--c-blue); color: #fff; font: 700 17px var(--c-font); cursor: pointer;
+  box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--c-blue) 80%, transparent);
+  transition: transform 160ms var(--c-ease), box-shadow 200ms, background 200ms;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.lu-cta:hover:not(:disabled) { transform: translateY(-1px); }
+.lu-cta:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+.lu-cta:disabled { opacity: 0.6; cursor: default; box-shadow: none; }
+.lu-cta kbd { position: relative; font: 600 11px var(--c-font); padding: 2px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.25); }
+.lu-cta:disabled kbd { display: none; }
+.lu-cta-txt { position: relative; }
+.lu-hold::before { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.24); transform: scaleX(0); transform-origin: left; transition: transform 150ms linear; }
+.lu-hold.holding::before { transform: scaleX(1); transition: transform 700ms linear; }
+.lu.all-in .lu-hold:not(:disabled) { animation: lu-pulse 1.6s ease-in-out infinite; }
+@keyframes lu-pulse { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--c-blue) 20%, transparent), 0 14px 34px -12px color-mix(in srgb, var(--c-blue) 80%, transparent); } }
+.lu-note { font-size: 12px; color: var(--c-mute); text-align: center; }
+
+/* chat panel */
+.lu-chat {
+  position: absolute; right: 32px; top: 150px; z-index: 15; width: 320px; box-sizing: border-box;
+  display: none; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border-radius: 16px;
+  background: color-mix(in srgb, var(--c-elev) 94%, transparent); box-shadow: 0 24px 50px var(--c-shadow), inset 0 0 0 1px var(--c-hair-2);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.lu.chat-open .lu-chat { display: flex; }
+.lu-chat-hd { display: flex; justify-content: space-between; align-items: center; }
+.lu-x { border: 0; background: transparent; color: var(--c-mute); font-size: 22px; line-height: 1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
+.lu-x:hover { background: var(--c-ghost-2); color: var(--c-on); }
+.lu-chat .chat-log { max-height: 240px; min-height: 100px; overflow-y: auto; font-size: 13px; line-height: 1.45; }
+.lu-chat .chat-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.lu-chat .chat-presets .vs-pill { min-height: 32px; font-size: 12px; padding: 0 12px; }
 
 /* the 5-second start, with the rules */
 .countdown-overlay { background: rgba(10, 18, 36, 0.86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 16px; box-sizing: border-box; }
@@ -124,26 +166,39 @@ body[data-page="lobby"] { background: radial-gradient(70% 55% at 50% 30%, color-
 .cd-rule b { font-weight: 600; font-size: 15px; }
 .cd-tip { margin-top: 14px; font-size: 13px; color: var(--c-body); }
 
-/* Sponsor ribbon under the seats; its row exists only while it has sponsors. */
-.vs-spons { grid-area: spons; min-width: 0; }
-.vs-wrap:has(> .vs-spons:not([hidden])) { grid-template-areas: "top top" "head chat" "fighters chat" "spons chat" "dock dock"; }
 
 @media (max-width: 1100px) {
-  .vs-wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "head" "fighters" "dock" "chat"; }
-  .vs-wrap:has(> .vs-spons:not([hidden])) { grid-template-areas: "top" "head" "fighters" "spons" "dock" "chat"; }
-  .vs-dock { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .vs-hand-copy { align-items: center; text-align: center; }
+  .lu-dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lu-hand-col { grid-column: 1 / -1; }
+  .lu-intel { padding-left: 0; border-left: 0; }
+  .lu-bn { height: 270px; } .lu-bn.is-you { height: 290px; }
+  .lu-av { transform: scale(1.35); }
 }
 @media (max-width: 760px) {
-  .vs-wrap { padding: 12px 16px 96px; row-gap: 16px; }
-  .vs-leave { margin-left: 0; width: 100%; }
-  .vs-fighters { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 12px 2px 6px; scroll-snap-type: x mandatory; }
-  .vs-fighter { flex: 0 0 140px; width: 140px; height: 210px; padding: 12px; scroll-snap-align: start; }
-  .vs-av { top: 26px; transform: translateX(-50%) scale(1.05); }
-  .vs-meta > span[aria-hidden] { display: none; }
-  .vs-meta { gap: 6px 10px; }
-  .vs-name { font-size: 14px; }
-  .vs-hand .sc-card { --cw: 76px; --ch: 107px; }
+  .lu { padding: 14px 14px 24px; row-gap: 14px; grid-template-areas: "top" "line" "spons" "dock" "chat"; }
+  .lu-top { flex-direction: column; gap: 14px; }
+  .lu-h1 { font-size: 36px; margin: 6px 0 10px; }
+  .lu-side { justify-items: stretch; width: 100%; }
+  .lu-room { justify-content: flex-start; }
+  .lu-confirm { left: 0; right: auto; }
+  #chatToggle, .lu-x, .lu-toast { display: none !important; }
+  .lu-chart { top: 120px; }
+  .lu-floor { display: none; }
+  .lu-line { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 0 0; align-items: stretch; }
+  .lu-bn, .lu-bn.is-you { height: 226px; padding: 12px 10px 16px; border-radius: 16px; }
+  .lu-av { transform: scale(1.1); margin-top: 6px; }
+  .lu-nm { font-size: 15px; }
+  .lu-stat { display: none; }
+  .lu-q { width: 56px; height: 56px; font-size: 22px; }
+  .lu-dock { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; border-radius: 18px; }
+  .lu-intel { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .vs-hand { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .vs-hand .sc-card { --cw: 76px; --ch: 107px; flex: none; }
+  .lu-go { position: sticky; bottom: 0; z-index: 5; margin: 0 -14px -14px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 0 0 18px 18px; background: linear-gradient(180deg, transparent, var(--c-deep) 28%); }
+  .lu-cta { width: 100%; font-size: 16px; }
+  .lu-chat { grid-area: chat; position: static; display: flex; width: auto; box-shadow: inset 0 0 0 1px var(--c-hair); }
+}
+@media (max-width: 760px) {
   .cd-card { padding: 18px; }
   .cd-mode { font-size: 22px; }
   .cd-num { width: 64px; height: 64px; font-size: 30px; }
@@ -152,3 +207,7 @@ body[data-page="lobby"] { background: radial-gradient(70% 55% at 50% 30%, color-
   .cd-rule b { font-size: 13px; text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) { .cd-num { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lu-bn.is-new, .lu-scan::after, .lu-searching::after, .lu.all-in .lu-hold { animation: none; }
+  .lu-hold.holding::before { transition: none; }
+}

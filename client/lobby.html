@@ -42,71 +42,81 @@
   <link rel="stylesheet" href="/css/cards.css" />
   <link rel="stylesheet" href="/css/lobby-versus.css" />
 <script src="/js/analytics.js" defer></script>
-  <style>
-    .vs-mode-rules { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font: 500 12px/1.4 Inter, system-ui, sans-serif; color: #9aa4b8; }
-    .vs-mode-rules b { color: #f5b83d; font-weight: 600; }
-  </style>
 </head>
 <body data-page="lobby">
   <div id="twNav" data-active=""></div>
 
-  <!-- Lobby, Versus layout (chosen 2026-11-10): css/lobby-versus.css. Every
-       id the script below uses is kept. -->
-  <main class="vs-wrap">
-    <div class="vs-top">
-      <div class="vs-room">
-        <span class="vs-lbl">Room</span>
-        <span class="vs-code mono" id="roomCodeValue">------</span>
-        <button id="copyCodeBtn" type="button" class="vs-pill">Copy code</button>
-        <button id="shareLinkBtn" type="button" class="vs-pill">Share link</button>
-        <button id="inviteFriendsBtn" type="button" class="vs-pill">Invite friends</button>
+  <!-- Lobby, Line-up layout (chosen 2026-12-08): css/lobby-versus.css.
+       Traders stand on a lit stage over a chart; hand, match rules and the
+       start button share one dock. Every id the script below uses is kept. -->
+  <main class="lu" id="lobbyStage">
+    <div class="lu-bg" aria-hidden="true"><svg class="lu-chart" id="luChart" preserveAspectRatio="none"></svg><div class="lu-floor"></div></div>
+
+    <header class="lu-top" id="matchInfoCard">
+      <div class="lu-title">
+        <div class="lu-eyebrow"><span id="matchModeValue">-</span><span aria-hidden="true">·</span><span id="matchDurationValue">-</span><span aria-hidden="true">·</span><span>Entry <span id="matchEntryValue">-</span></span></div>
+        <h1 class="lu-h1" id="vsTitle">Waiting for rivals</h1>
+        <div class="lu-mkts" id="matchInstrumentsValue"></div>
+        <div class="vs-mode-rules" id="vsModeRules" data-tour="room-rules" hidden></div>
       </div>
-      <div class="vs-leave">
-          <div id="leaveLobbyWrap">
-            <button id="leaveLobbyBtn" type="button" class="btn btn-outline btn-block">Leave lobby</button>
-            <div id="leaveLobbyConfirm" class="hidden" role="alertdialog" aria-labelledby="leaveLobbyQ" style="display:flex;flex-direction:column;gap:8px;">
-              <p id="leaveLobbyQ" style="margin:0;text-align:center;color:var(--text-secondary);">Leave this lobby? Any entry coins you paid are refunded.</p>
-              <div style="display:flex;gap:8px;">
-                <button id="leaveLobbyNo" type="button" class="btn btn-outline" style="flex:1;">Stay</button>
-                <button id="leaveLobbyYes" type="button" class="btn btn-sell" style="flex:1;">Leave</button>
-              </div>
+      <div class="lu-side">
+        <div class="lu-mm" aria-live="polite">
+          <div class="lu-ring" id="luRing"><span class="mono" id="luElapsed">0:00</span></div>
+          <div>
+            <div class="lu-count"><span id="luCount">1</span> / <span id="luTarget">4</span> traders</div>
+            <div class="lu-sub" id="lobbyFillTimer"></div>
+          </div>
+        </div>
+        <div class="lu-room">
+          <span class="lu-code">Room <b class="mono" id="roomCodeValue">------</b></span>
+          <button id="copyCodeBtn" type="button" class="vs-pill">Copy code</button>
+          <button id="shareLinkBtn" type="button" class="vs-pill">Share link</button>
+          <button id="inviteFriendsBtn" type="button" class="vs-pill">Invite friends</button>
+          <button id="chatToggle" type="button" class="vs-pill" aria-expanded="false" aria-controls="lobbyChat">Chat <i class="lu-unread" id="chatUnread" hidden></i></button>
+          <div id="leaveLobbyWrap" class="lu-leave">
+            <button id="leaveLobbyBtn" type="button" class="vs-pill">Leave lobby</button>
+            <div id="leaveLobbyConfirm" class="hidden lu-confirm" role="alertdialog" aria-labelledby="leaveLobbyQ">
+              <p id="leaveLobbyQ">Leave this lobby? Any entry coins you paid are refunded.</p>
+              <div><button id="leaveLobbyNo" type="button" class="vs-pill">Stay</button><button id="leaveLobbyYes" type="button" class="vs-pill lu-danger">Leave</button></div>
             </div>
           </div>
+        </div>
       </div>
-    </div>
-
-    <header class="vs-head" id="matchInfoCard">
-      <div class="vs-meta"><span id="matchModeValue">-</span><span aria-hidden="true">·</span><span id="matchDurationValue">-</span><span aria-hidden="true">·</span><span id="matchInstrumentsValue">-</span><span aria-hidden="true">·</span><span>Entry <span id="matchEntryValue">-</span></span></div>
-      <h1 class="vs-title" id="vsTitle">Waiting for rivals</h1>
-      <div class="vs-timer" id="lobbyFillTimer"></div>
-      <div class="vs-rules"><span id="vsCapital">$10,000</span> to start · Leverage 100:1 · No lot limit · Max 10 positions · Margin call 100% · Stop out 50%</div>
-      <div class="vs-mode-rules" id="vsModeRules" data-tour="room-rules" hidden></div>
     </header>
 
-    <ul class="vs-fighters" id="fighterRow" aria-label="Traders in this lobby"></ul>
+    <ul class="lu-line" id="fighterRow" aria-label="Traders in this lobby"></ul>
+
+    <!-- Latest chat line, shown over the stage for a few seconds. -->
+    <div class="lu-toast" id="chatToast" aria-hidden="true"></div>
 
     <!-- Sponsors while players wait: the "prematch" spot as a moving ribbon
          (the 5-second countdown shows the same sponsors as logos). Filled once
          the match mode is known, so mode-targeted sponsors show. -->
-    <div class="vs-spons" id="wrSponsor" data-layout="ribbon" hidden></div>
+    <div class="lu-spons" id="wrSponsor" data-layout="ribbon" hidden></div>
 
-    <section class="vs-dock" aria-label="Your opening hand">
-      <div class="vs-hand-copy">
-        <div class="vs-hand-title">Your opening hand</div>
-        <div class="vs-lbl">Dealt for this match. Drag a card to turn it over.</div>
-        <button id="loadoutBtn" type="button" class="vs-pill">Trade setup</button>
+    <section class="lu-dock" aria-label="Your opening hand and match rules">
+      <div class="lu-hand-col">
+        <div class="lu-dock-hd"><span class="lu-lbl">Your opening hand</span><button id="loadoutBtn" type="button" class="vs-pill lu-pill-sm">Trade setup</button></div>
+        <div class="vs-hand card-tray sc-tray" id="vsHand"></div>
       </div>
-      <div class="vs-hand card-tray sc-tray" id="vsHand"></div>
-      <div class="vs-actions">
-        <button id="startWarBtn" type="button" class="vs-cta hidden">Start war</button>
-        <button id="readyBtn" type="button" class="vs-cta">Ready</button>
+      <dl class="lu-intel" id="luIntel">
+        <div><dt>Starting capital</dt><dd id="vsCapital">$10,000</dd></div>
+        <div><dt>Duration</dt><dd id="luDuration">-</dd></div>
+        <div><dt>Leverage</dt><dd id="luLeverage">100:1</dd></div>
+        <div><dt>Positions</dt><dd id="luPositions">Up to 10</dd></div>
+        <div><dt>Margin / stop out</dt><dd id="luMargin">100% / 50%</dd></div>
+        <div><dt>Cards</dt><dd id="luCards">-</dd></div>
+      </dl>
+      <div class="lu-go">
+        <button id="startWarBtn" type="button" class="lu-cta lu-hold hidden"><span class="lu-cta-txt">Start war</span><kbd>Hold</kbd></button>
+        <button id="readyBtn" type="button" class="lu-cta">Ready</button>
         <button id="startNowBtn" type="button" class="vs-pill hidden">Start now</button>
-        <div class="vs-lbl vs-note" id="vsNote"></div>
+        <div class="lu-note" id="vsNote"></div>
       </div>
     </section>
 
-    <aside class="vs-chat" aria-label="Lobby chat">
-      <div class="vs-chat-title">Chat</div>
+    <aside class="lu-chat" id="lobbyChat" aria-label="Lobby chat">
+      <div class="lu-chat-hd"><b>Lobby chat</b><button type="button" class="lu-x" id="chatClose" aria-label="Close chat">×</button></div>
       <div class="chat-log" id="chatLog"></div>
       <div class="chat-presets" id="chatPresets">
         <button type="button" class="vs-pill" data-msg="GL HF">GL HF</button>
@@ -164,32 +174,75 @@
       return String.fromCodePoint(...code.toUpperCase().split('').map((c) => 127397 + c.charCodeAt(0)));
     }
 
-    // Versus row: you first, then rivals, then open seats.
-    const FIGHTER_COLORS = ['#2d7ff9', '#f5b83d', '#6cb2ff', '#b77dff', '#4fe0a6', '#ff8a5c', '#e879b9', '#9cc4ff'];
+    // Line-up: you first, then rivals, then open seats that scan until
+    // someone takes them. A trader who just joined rises into place.
+    const FIGHTER_COLORS = ['#2d7ff9', '#f5b83d', '#b77dff', '#4fe0a6', '#ff8a5c', '#6cb2ff', '#e879b9', '#9cc4ff'];
+    const seenSeats = new Set();
+    let firstSeatPaint = true;
+    const winRates = new Map(); // player id -> win rate %, or null when unknown
+    function loadWinRate(id) {
+      if (winRates.has(id)) return;
+      winRates.set(id, null);
+      TW.api(`/api/player/${encodeURIComponent(id)}`).then((d) => {
+        if (d && d.winRate != null) {
+          winRates.set(id, d.winRate);
+          document.querySelectorAll(`[data-wr="${CSS.escape(id)}"]`).forEach((el) => { el.hidden = false; el.querySelector('b').textContent = `${d.winRate}%`; });
+        }
+      }).catch(() => {});
+    }
     function renderPlayers(state) {
       const row = document.getElementById('fighterRow');
       const me = state.players.find((p) => p.id === state.you);
       const ordered = (me ? [me] : []).concat(state.players.filter((p) => p.id !== state.you));
-      const open = Math.max(0, Math.min(8, state.lobbyTargetSize || 4) - state.players.length);
+      const target = Math.min(8, state.lobbyTargetSize || 4);
+      const open = Math.max(0, target - state.players.length);
+      row.style.setProperty('--seats', String(Math.max(ordered.length + open, 1)));
       row.innerHTML = ordered.map((p, i) => {
         const isYou = p.id === state.you;
-        const flag = countryFlag(p.country);
-        return `<li class="vs-fighter${isYou ? ' is-you' : ''}" style="--glow:${FIGHTER_COLORS[i % FIGHTER_COLORS.length]}">
-          <span class="vs-glow" aria-hidden="true"></span>
-          <div class="vs-av">${TW.createAvatar(p, 'xl')}</div>
-          <div class="vs-name">${isYou ? 'You' : TW.renderUsername(p)} ${flag}</div>
-          <div class="vs-tier ${TW.tierClass(p.tier)}">${TW.escapeHtml(p.tier || '')} · ${p.warRating ?? ''}</div>
-          <span class="vs-ready${p.ready || p.id === state.hostId ? ' is-ready' : ''}">${p.id === state.hostId ? 'Host' : p.ready ? 'Ready' : 'Waiting'}</span>
+        const isHost = p.id === state.hostId;
+        const isNew = !firstSeatPaint && !seenSeats.has(p.id);
+        seenSeats.add(p.id);
+        const wr = winRates.get(p.id);
+        return `<li class="lu-bn${isYou ? ' is-you' : ''}${isNew ? ' is-new' : ''}" style="--pc:${FIGHTER_COLORS[i % FIGHTER_COLORS.length]}">
+          <div class="lu-av">${TW.createAvatar(p, 'xl')}</div>
+          <div class="lu-nm">${isYou ? 'You' : TW.renderUsername(p)} ${countryFlag(p.country)}</div>
+          <div class="lu-meta"><span class="lu-tier ${TW.tierClass(p.tier)}">${TW.escapeHtml(p.tier || '')}</span><span class="mono">${p.warRating ?? ''}</span></div>
+          <div class="lu-stat" data-wr="${TW.escapeHtml(p.id)}" ${wr == null ? 'hidden' : ''}><b>${wr == null ? '' : `${wr}%`}</b> win rate</div>
+          <span class="lu-st${p.ready || isHost ? ' is-ready' : ''}">${isHost ? 'Host' : p.ready ? 'Ready' : 'Getting ready'}</span>
+          <i class="lu-plate" aria-hidden="true"></i>
         </li>`;
-      }).join('') + Array.from({ length: open }, () => `<li class="vs-fighter is-open">
-          <span class="vs-q mono" aria-hidden="true">?</span>
-          <div class="vs-lbl">Open seat</div>
+      }).join('') + Array.from({ length: open }, () => `<li class="lu-bn is-open">
+          <span class="lu-scan" aria-hidden="true"></span>
+          <span class="lu-q" aria-hidden="true">?</span>
+          <span class="lu-searching">Searching</span>
           <button type="button" class="vs-pill vs-invite">Invite</button>
         </li>`).join('');
+      firstSeatPaint = false;
+      ordered.forEach((p) => loadWinRate(p.id));
       row.querySelectorAll('.vs-invite').forEach((b) => b.addEventListener('click', () => document.getElementById('inviteFriendsBtn').click()));
+      document.getElementById('luCount').textContent = state.players.length;
+      document.getElementById('luTarget').textContent = target;
       const title = document.getElementById('vsTitle');
-      if (title) title.textContent = state.status === 'countdown' ? 'Match starting' : state.players.length >= (state.lobbyTargetSize || 4) ? 'Everyone is in' : 'Waiting for rivals';
+      if (title) title.textContent = state.status === 'countdown' ? 'Match starting' : state.players.length >= target ? 'Everyone is in' : 'Finding rivals';
+      document.getElementById('lobbyStage').classList.toggle('all-in', state.players.length >= target);
     }
+
+    // The stage's background: a quiet candle chart (decoration only).
+    (function drawStageChart() {
+      const svg = document.getElementById('luChart');
+      if (!svg) return;
+      const W = 1440, H = 260, n = 96;
+      let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      let y = H * 0.6, out = '';
+      for (let i = 0; i < n; i++) {
+        const o = y; y = Math.max(20, Math.min(H - 20, y + (rnd() - 0.47) * 18));
+        const hi = Math.min(o, y) - rnd() * 12, lo = Math.max(o, y) + rnd() * 12, x = i * (W / n) + 3, up = y < o;
+        const c = up ? 'var(--c-spike)' : 'var(--c-crush)';
+        out += `<line x1="${x + 3}" x2="${x + 3}" y1="${hi.toFixed(1)}" y2="${lo.toFixed(1)}" stroke="${c}"/><rect x="${x}" y="${Math.min(o, y).toFixed(1)}" width="6" height="${Math.max(2, Math.abs(y - o)).toFixed(1)}" fill="${c}"/>`;
+      }
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.innerHTML = out;
+    })();
 
     // Your opening hand, drawn with the same card as the game (js/sabotage.js).
     let handKey = '';
@@ -245,7 +298,7 @@
       clearInterval(lobbyTimerInterval);
       const timerEl = document.getElementById('lobbyFillTimer');
       if (!state.lobbyDeadline || state.players.length >= (state.lobbyTargetSize || 4)) {
-        timerEl.innerHTML = '';
+        timerEl.textContent = state.players.length >= (state.lobbyTargetSize || 4) ? 'Everyone is in' : 'Share the room code to fill the seats';
         return;
       }
       const found = state.players.length;
@@ -257,6 +310,17 @@
 
     let lobbyEnteredAt = null;
     let startNowInterval = null;
+
+    // Time in this lobby, and a ring that fills toward the lobby's fill
+    // deadline (or once a minute when there is none).
+    setInterval(() => {
+      if (lobbyEnteredAt === null || !currentState || currentState.status !== 'waiting') return;
+      const ms = Date.now() - lobbyEnteredAt, sec = Math.floor(ms / 1000);
+      document.getElementById('luElapsed').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      const dl = Number(currentState.lobbyDeadline);
+      const span = dl > 1e12 && dl > lobbyEnteredAt ? dl - lobbyEnteredAt : 60000;
+      document.getElementById('luRing').style.setProperty('--p', String(Math.min(1, dl > 1e12 ? ms / span : (ms % 60000) / 60000)));
+    }, 500);
 
     function updateStartNowButton(state) {
       const btn = document.getElementById('startNowBtn');
@@ -299,6 +363,7 @@
 
     function handleState(state) {
       currentState = state;
+      if (lobbyEnteredAt === null) lobbyEnteredAt = Date.now();
       document.getElementById('roomCodeValue').textContent = state.roomCode;
       if (state.startingCapital) document.getElementById('vsCapital').textContent = '$' + Number(state.startingCapital).toLocaleString('en-US');
       document.getElementById('matchModeValue').textContent = state.modeLabel || (state.mode === 'quick' ? 'Quick War' : 'Private War');
@@ -314,15 +379,15 @@
         mrEl.hidden = false;
         mrEl.innerHTML = `${mr.banner ? `<b>${TW.escapeHtml(mr.banner)}</b>` : ''}<span>${mr.rows.map(([k, v]) => `${TW.escapeHtml(k)}: ${TW.escapeHtml(v)}`).join(' · ')}</span>`;
       }
-      const instrumentsValueEl = document.getElementById('matchInstrumentsValue');
-      // Mobile shows each instrument as its own chip (matches the reference
-      // mockup); desktop keeps the plain "/"-joined text unchanged.
-      if (window.Device && Device.isMobile()) {
-        instrumentsValueEl.innerHTML = state.instruments.map((sym) => `<span class="instrument-chip">${TW.escapeHtml(sym)}</span>`).join('');
-      } else {
-        instrumentsValueEl.textContent = state.instruments.join(' / ');
-      }
+      document.getElementById('matchInstrumentsValue').innerHTML = (state.instruments || []).map((sym) => `<span class="lu-chip">${TW.escapeHtml(sym)}</span>`).join('');
       document.getElementById('matchDurationValue').textContent = `${Math.floor(state.durationSeconds / 60)} min`;
+      // The dock's match rules, from this match's own settings.
+      const r = state.rules || {};
+      document.getElementById('luDuration').textContent = `${Math.round((state.durationSeconds || 0) / 60)} min`;
+      document.getElementById('luLeverage').textContent = `${r.leverage || 100}:1`;
+      document.getElementById('luPositions').textContent = `Up to ${r.maxPositions || 10}`;
+      document.getElementById('luMargin').textContent = `${r.marginCallLevel || 100}% / ${r.stopOutLevel || 50}%`;
+      document.getElementById('luCards').textContent = state.modeRules && state.modeRules.handSize === 0 ? 'Off' : `${state.loadoutChoice ? state.loadoutChoice.count : state.cardsPerPlayer ?? 3} to start`;
       // Private War's 1-coin hosting fee is charged only to the room creator
       // at match start, not tracked as a per-player entryCoins value (that
       // stays 0 so friends who join are never charged) - shown as a special
@@ -355,7 +420,7 @@
         startWarBtn.classList.remove('hidden');
         const enough = state.players.length >= (state.minPlayers || 2);
         startWarBtn.disabled = !enough;
-        startWarBtn.textContent = enough
+        startWarBtn.querySelector('.lu-cta-txt').textContent = enough
           ? 'Start war'
           : `Waiting for ${Math.max(0, (state.minPlayers || 2) - state.players.length)} more player(s)...`;
         document.getElementById('vsNote').textContent = `You are the host · ${state.players.length} trader${state.players.length === 1 ? '' : 's'} in`;
@@ -375,6 +440,9 @@
       }
     }
 
+    // Chat sits in a panel (opened from the Chat button on a computer,
+    // always shown on a phone); the newest line also shows over the stage.
+    let unread = 0, toastTimer = null;
     function appendChat(text, muted) {
       const log = document.getElementById('chatLog');
       const div = document.createElement('div');
@@ -382,7 +450,29 @@
       if (muted) div.className = 'text-secondary';
       log.appendChild(div);
       log.scrollTop = log.scrollHeight;
+      const stage = document.getElementById('lobbyStage');
+      if (!stage.classList.contains('chat-open')) {
+        unread++;
+        const u = document.getElementById('chatUnread');
+        u.hidden = false; u.textContent = unread > 9 ? '9+' : String(unread);
+      }
+      const t = document.getElementById('chatToast');
+      t.textContent = text;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 4500);
     }
+    (function wireChatPanel() {
+      const stage = document.getElementById('lobbyStage'), btn = document.getElementById('chatToggle');
+      const set = (open) => {
+        stage.classList.toggle('chat-open', open);
+        btn.setAttribute('aria-expanded', String(open));
+        if (open) { unread = 0; document.getElementById('chatUnread').hidden = true; }
+      };
+      btn.addEventListener('click', () => set(!stage.classList.contains('chat-open')));
+      document.getElementById('chatClose').addEventListener('click', () => { set(false); btn.focus(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stage.classList.contains('chat-open')) set(false); });
+    })();
 
     const socket = TW.connectSocket();
 
@@ -438,14 +528,38 @@
       if (!result.success) TW.toast(result.error, 'danger');
     });
 
-    document.getElementById('startWarBtn').addEventListener('click', async () => {
-      document.getElementById('startWarBtn').disabled = true;
+    // Start war is held for a moment (mouse, touch, Space or Enter) so a
+    // stray tap can't start the match before the host's friends are in.
+    async function startWar() {
+      const btn = document.getElementById('startWarBtn');
+      btn.disabled = true;
       const result = await TW.emitAck('lobby:start_war', {});
       if (!result.success) {
         TW.toast(result.error || 'Could not start the war', 'danger');
-        document.getElementById('startWarBtn').disabled = false;
+        btn.disabled = false;
       }
-    });
+    }
+    (function wireHoldToStart() {
+      const btn = document.getElementById('startWarBtn');
+      const HOLD_MS = 700;
+      let t = null;
+      const begin = (e) => {
+        if (btn.disabled || t) return;
+        if (e) e.preventDefault();
+        btn.classList.add('holding');
+        t = setTimeout(() => { t = null; btn.classList.remove('holding'); startWar(); }, HOLD_MS);
+      };
+      const cancel = () => {
+        if (!t) return;
+        clearTimeout(t); t = null; btn.classList.remove('holding');
+        TW.toast('Hold the button to start the war', 'info');
+      };
+      btn.addEventListener('pointerdown', begin);
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, cancel));
+      btn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) begin(e); });
+      btn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') cancel(); });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    })();
 
     document.getElementById('startNowBtn').addEventListener('click', async () => {
       document.getElementById('startNowBtn').disabled = true;
