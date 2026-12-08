@@ -84,6 +84,37 @@ h1, h2, h3, .admin-topbar h1 { font-family: var(--display); letter-spacing: -0.0
 .sup-badge-nav.adm-badge-alert:not(:empty) { background: var(--danger); }
 .admin-sidebar-footer { display: none; }
 
+/* ---- sidebar in the admin blue (owner choice 2026-12-08): white text on
+   the game blue, deepening toward the bottom; the rest of the admin stays light. ---- */
+.admin-sidebar {
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dark) 100%);
+  border-right: 0; box-shadow: 8px 0 30px rgba(8, 68, 158, 0.18);
+  color: #fff;
+}
+.admin-sidebar .admin-logo::before { background: linear-gradient(135deg, #ffffff, #cfe1ff); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18); }
+.admin-sidebar .admin-logo .lg-s { color: #5ff0b4; }
+.admin-sidebar .admin-logo .lg-c { color: #ff9aac; }
+.admin-sidebar .admin-logo { color: #fff; }
+.admin-sidebar .admin-logo-sub { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.admin-sidebar .adm-nav-search { background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.admin-sidebar .adm-nav-search:focus-within { box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 4px rgba(255, 255, 255, 0.2); }
+.admin-sidebar .adm-nav-search input { color: #fff; }
+.admin-sidebar .adm-nav-search input::placeholder { color: rgba(255, 255, 255, 0.72); }
+.admin-sidebar .adm-nav-search kbd { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.3); color: #fff; }
+.admin-sidebar .admin-nav-group { color: rgba(255, 255, 255, 0.9); }
+.admin-sidebar .admin-nav-group:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.admin-sidebar .adm-group.has-active > .admin-nav-group, .admin-sidebar .adm-group.has-active > .admin-nav-group svg { color: #fff; }
+.admin-sidebar .adm-chev { opacity: 0.8; }
+.admin-sidebar .adm-group-badge, .admin-sidebar .sup-badge-nav:not(:empty) { background: #fff; color: var(--accent-dark); }
+.admin-sidebar .sup-badge-nav.adm-badge-alert:not(:empty) { background: #ff5c77; color: #fff; }
+.admin-sidebar .adm-group-items { border-left-color: rgba(255, 255, 255, 0.24); }
+.admin-sidebar .admin-nav-item { color: rgba(255, 255, 255, 0.82); }
+.admin-sidebar .admin-nav-item:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.admin-sidebar .admin-nav-item.active { background: #fff; color: var(--accent-dark); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14); }
+.admin-sidebar .admin-nav-item.active::before { background: #fff; }
+.admin-sidebar :focus-visible { outline-color: #fff; }
+.admin-sidebar ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); }
+
 /* ---- top bar ---- */
 .admin-topbar {
   position: sticky; top: 0; z-index: 50; min-height: 68px; padding: 0 28px; flex-wrap: nowrap;
@@ -213,7 +244,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 /* ---- phones and tablets: the sidebar slides in over a dimmed page ---- */
 @media (max-width: 900px) {
   .admin-hamburger { display: grid; place-items: center; }
-  .admin-sidebar { position: fixed; left: 0; top: 0; z-index: 80; transform: translateX(-100%); transition: transform 220ms ease; background: rgba(248, 250, 254, 0.94); box-shadow: 0 0 50px rgba(20, 33, 61, 0.2); }
+  .admin-sidebar { position: fixed; left: 0; top: 0; z-index: 80; transform: translateX(-100%); transition: transform 220ms ease; background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dark) 100%); box-shadow: 0 0 50px rgba(20, 33, 61, 0.3); }
   .admin-sidebar.open { transform: none; }
   .admin-sidebar.open + .admin-main::before { content: ''; position: fixed; inset: 0; z-index: 70; background: rgba(20, 33, 61, 0.25); }
   .admin-topbar { padding: 0 14px; }
