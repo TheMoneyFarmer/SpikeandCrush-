@@ -47,7 +47,7 @@
             <div id="ovSales"><div class="ov-sub">Loading…</div></div>
           </section>
           <section class="ov-card ov-span-6" aria-labelledby="ovRevT">
-            <div class="ov-head"><h2 id="ovRevT">Revenue</h2><span class="ov-sub" id="ovRevSub">real-money purchases, USD</span><div class="ov-legend"><span><i style="background:#0b63e5"></i>Coin packs</span><span><i style="background:#d9a21b"></i>Premium pass</span></div><button type="button" class="ov-tbl" data-table="rev">Table</button></div>
+            <div class="ov-head"><h2 id="ovRevT">Revenue</h2><span class="ov-sub" id="ovRevSub">USD · sponsorships are a demo figure</span><div class="ov-legend"><span><i style="background:#0b63e5"></i>Coin packs</span><span><i style="background:#d9a21b"></i>Premium pass</span><span><i style="background:#0e9a62"></i>Sponsorships (demo)</span></div><button type="button" class="ov-tbl" data-table="rev">Table</button></div>
             <div class="ov-sub" id="ovRevNote">Coins are not on sale right now, so new revenue is expected to be zero.</div>
             <div class="ov-chart"><canvas id="chRevenue" aria-label="Revenue per day, coin packs and premium pass" role="img"></canvas></div>
             <div class="ov-table" id="tblRev" hidden></div>
@@ -228,7 +228,9 @@
         type: 'bar',
         data: { labels, datasets: [
           { label: 'Coin packs', data: data.series.revenueCoins, backgroundColor: C.blue, borderColor: '#fff', borderWidth: { top: 2 }, borderSkipped: false, maxBarThickness: 28 },
-          { label: 'Premium pass', data: data.series.revenuePass, backgroundColor: C.gold, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: false, maxBarThickness: 28 },
+          { label: 'Premium pass', data: data.series.revenuePass, backgroundColor: C.gold, borderColor: '#fff', borderWidth: { top: 2 }, borderSkipped: false, maxBarThickness: 28 },
+          // DEMO: $5 per sponsorship view (delete with the server's DEMO_SPONSOR block)
+          { label: 'Sponsorships (demo)', data: data.series.revenueSponsor || [], backgroundColor: '#0e9a62', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: false, maxBarThickness: 28 },
         ] },
         options: baseOptions({
           plugins: { legend: { display: false }, tooltip: { ...TIP, callbacks: { label: (c) => `${c.dataset.label}: ${money(c.parsed.y)}` } } },
@@ -236,7 +238,7 @@
         }),
       });
       document.getElementById('ovRevNote').hidden = data.kpis.revenue.value > 0;
-      document.getElementById('tblRev').innerHTML = table(['When', 'Coin packs', 'Premium pass'], labels.map((l, i) => [l, money(data.series.revenueCoins[i]), money(data.series.revenuePass[i])]));
+      document.getElementById('tblRev').innerHTML = table(['When', 'Coin packs', 'Premium pass', 'Sponsorships (demo)'], labels.map((l, i) => [l, money(data.series.revenueCoins[i]), money(data.series.revenuePass[i]), money((data.series.revenueSponsor || [])[i] || 0)]));
     }
     function table(head, rows) {
       return `<table class="admin-table"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td class="mono">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -275,7 +277,10 @@
     async function renderSales() {
       const money = (v) => `$${Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       const sum = (a) => (a || []).reduce((x, y) => x + Number(y || 0), 0);
-      const coins = sum(data.series.revenueCoins), pass = sum(data.series.revenuePass), total = coins + pass;
+      // DEMO sponsorship revenue: the $4,250 base plus $5 per view in this period.
+      const demo = data.kpis.revenue.demoSponsor;
+      const sponsor = demo ? demo.base + sum(data.series.revenueSponsor) : 0;
+      const coins = sum(data.series.revenueCoins), pass = sum(data.series.revenuePass), total = coins + pass + sponsor;
       let pipe = null;
       try { pipe = await Admin.api('/leads/summary'); } catch (e) { /* leads table may be missing on this database */ }
       const byStage = Object.fromEntries(STAGES.map(([k]) => [k, 0]));
@@ -284,10 +289,11 @@
       document.getElementById('ovSales').innerHTML = `
         <div class="ov-sub">Revenue in this period</div>
         <div class="ov-big">${money(total)}</div>
-        <div class="ov-split" aria-hidden="true">${total ? `<i style="flex:${coins};background:${C.blue}"></i><i style="flex:${pass};background:${C.gold}"></i>` : '<i style="flex:1;background:rgba(20,33,61,.08)"></i>'}</div>
+        <div class="ov-split" aria-hidden="true">${total ? `<i style="flex:${coins};background:${C.blue}"></i><i style="flex:${pass};background:${C.gold}"></i><i style="flex:${sponsor};background:#0e9a62"></i>` : '<i style="flex:1;background:rgba(20,33,61,.08)"></i>'}</div>
         <div class="ov-rows">
           <div class="ov-row"><span><i class="ov-dot" style="background:${C.blue}"></i>Coin packs</span><b>${money(coins)}</b></div>
           <div class="ov-row"><span><i class="ov-dot" style="background:${C.gold}"></i>Premium pass</span><b>${money(pass)}</b></div>
+          ${demo ? `<div class="ov-row"><span><i class="ov-dot" style="background:#0e9a62"></i>Sponsorships (demo, $${demo.perView}/view)</span><b>${money(sponsor)}</b></div>` : ''}
         </div>
         <div class="ov-sub" style="margin:16px 0 8px">Partner and sponsor pipeline${pipe ? ` · ${fmt(pipe.total)} leads` : ''}</div>
         ${pipe ? STAGES.map(([k, l]) => `<div class="ov-flow"><div><span>${l}</span><span>${fmt(byStage[k])}</span></div><div class="ov-track"><i style="width:${((byStage[k] / top) * 100).toFixed(1)}%;background:${k === 'won' ? C.orange : C.blue}"></i></div></div>`).join('') : '<div class="ov-sub">Leads are not set up on this database.</div>'}

@@ -215,6 +215,18 @@ function router() {
       for (const p of passes) {
         if (inCur(p.started_at)) { revCur += BATTLE_PASS_PRICE_USD; const b = bucketOf(p.started_at); if (b >= 0) revPass[b] += BATTLE_PASS_PRICE_USD; } else if (inPrev(p.started_at)) revPrev += BATTLE_PASS_PRICE_USD;
       }
+      // DEMO sponsorship revenue (owner request 2026-12-09, to be deleted soon):
+      // a $4,250 base plus $5 for every sponsorship view. Remove this block and
+      // the revenueSponsor fields below to go back to real revenue only.
+      const DEMO_SPONSOR = { base: 4250, perView: 5 };
+      const revSponsor = Array(nBuckets).fill(0);
+      for (const d of sponsorDays) {
+        const b = bucketOf(new Date(`${d.day}T00:00:00Z`));
+        if (b >= 0) revSponsor[b] += (d.impressions || 0) * DEMO_SPONSOR.perView;
+      }
+      const sponsorRev = (from, to) => DEMO_SPONSOR.base + sponsorSum(from, to).impressions * DEMO_SPONSOR.perView;
+      revCur += sponsorRev(start, end);
+      revPrev += compare ? sponsorRev(prevStart, start) : 0;
       const cents = (n) => Math.round(n * 100) / 100;
 
       // live game server
@@ -229,7 +241,7 @@ function router() {
           matches: { value: matchesCur, prev: compare ? matchesPrev : null, series: matchSeries },
           realSeatsPct: { value: pct(seatsReal, seatsComp), prev: compare ? pct(seatsRealPrev, seatsCompPrev) : null },
           invitesPaid: { value: invitesCur, prev: compare ? invitesPrev : null },
-          revenue: { value: cents(revCur), prev: compare ? cents(revPrev) : null, series: revCoins.map((v, i) => cents(v + revPass[i])) },
+          revenue: { value: cents(revCur), prev: compare ? cents(revPrev) : null, series: revCoins.map((v, i) => cents(v + revPass[i] + revSponsor[i])), demoSponsor: DEMO_SPONSOR },
           trades: tradesK,
           coinsBought: { value: boughtCur, prev: compare ? boughtPrev : null },
           coinsSpent: { value: coinsSpentCur, prev: compare ? coinsSpentPrev : null },
@@ -241,7 +253,7 @@ function router() {
           supportWaiting: { value: supportOpen.count || 0 },
           reportsOpen: { value: reportsOpen.count || 0 },
         },
-        series: { activePlayers: activeSets.map((s) => s.size), signups: signupSeries, matchesByMode: byMode, revenueCoins: revCoins.map(cents), revenuePass: revPass.map(cents) },
+        series: { activePlayers: activeSets.map((s) => s.size), signups: signupSeries, matchesByMode: byMode, revenueCoins: revCoins.map(cents), revenuePass: revPass.map(cents), revenueSponsor: revSponsor.map(cents) },
         seats: { real: seatsReal, computer: seatsComp },
         retention: { days: DAYS, cohorts: retention },
         coins: { circulation: circulation.reduce((a, p) => a + (p.coins || 0), 0), flows: Object.values(flows).sort((a, b) => b.coins - a.coins) },
