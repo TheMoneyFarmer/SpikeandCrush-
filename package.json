@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",
-    "@supabase/supabase-js": "^2.45.4",
+    "@supabase/supabase-js": "^2.120.0",
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.1",
     "cors": "^2.8.5",
@@ -30,14 +30,14 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.1",
     "qrcode": "^1.5.4",
-    "socket.io": "^4.7.5"
+    "socket.io": "^4.8.4"
   },
   "engines": {
     "node": ">=22.12 <25"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
-    "dukascopy-node": "^1.51.1",
+    "dukascopy-node": "^1.52.0",
     "socket.io-client": "^4.8.4"
   }
 }
